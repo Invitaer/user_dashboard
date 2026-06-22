@@ -8,6 +8,20 @@ export const EVENT_TYPES = [
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
+export enum RsvpStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  DECLINED = 'DECLINED',
+}
+
+export interface EventStats {
+  total: number;
+  confirmed: number;
+  notConfirmed: number;
+  accepted: number;
+  notAccepted: number;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -53,7 +67,7 @@ export interface Guest {
   phone: string;
   email: string | null;
   tableId: string | null;
-  attendanceConfirmed: boolean;
+  rsvpStatus: RsvpStatus;
   invitationSent: boolean;
   eventId: string;
   createdAt: string;
@@ -73,6 +87,7 @@ export interface UpdateGuestDto {
   email?: string;
   tableId?: string;
   invitationSent?: boolean;
+  rsvpStatus?: RsvpStatus;
 }
 
 export interface ApiError {

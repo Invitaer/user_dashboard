@@ -3,15 +3,32 @@
 import { useState } from 'react';
 import { guestsApi } from '@/lib/api';
 import type { Guest } from '@/types';
+import { RsvpStatus } from '@/types';
 import DeleteConfirmDialog from './DeleteConfirmDialog';
+
+const rsvpBadge: Record<RsvpStatus, { label: string; className: string }> = {
+  [RsvpStatus.ACCEPTED]: {
+    label: 'Confirmada',
+    className: 'bg-green-100 text-green-800',
+  },
+  [RsvpStatus.DECLINED]: {
+    label: 'No asistirá',
+    className: 'bg-red-100 text-red-700',
+  },
+  [RsvpStatus.PENDING]: {
+    label: 'Pendiente',
+    className: 'bg-yellow-100 text-yellow-800',
+  },
+};
 
 interface Props {
   eventId: string;
   guests: Guest[];
   onGuestDeleted: (guestId: string) => void;
+  onEdit: (guest: Guest) => void;
 }
 
-export default function GuestList({ eventId, guests, onGuestDeleted }: Props) {
+export default function GuestList({ eventId, guests, onGuestDeleted, onEdit }: Props) {
   const [pendingDelete, setPendingDelete] = useState<Guest | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -41,29 +58,48 @@ export default function GuestList({ eventId, guests, onGuestDeleted }: Props) {
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Name</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Nombre</th>
               <th className="px-4 py-3 text-left font-medium text-gray-600">Email</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Phone</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Teléfono</th>
+              <th className="px-4 py-3 text-left font-medium text-gray-600">Estado</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 bg-white">
-            {guests.map((guest) => (
-              <tr key={guest.id}>
-                <td className="px-4 py-3 font-medium text-gray-900">{guest.name}</td>
-                <td className="px-4 py-3 text-gray-600">{guest.email ?? '—'}</td>
-                <td className="px-4 py-3 text-gray-600">{guest.phone || '—'}</td>
-                <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(guest)}
-                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {guests.map((guest) => {
+              const badge = rsvpBadge[guest.rsvpStatus];
+              return (
+                <tr key={guest.id}>
+                  <td className="px-4 py-3 font-medium text-gray-900">{guest.name}</td>
+                  <td className="px-4 py-3 text-gray-600">{guest.email ?? '—'}</td>
+                  <td className="px-4 py-3 text-gray-600">{guest.phone || '—'}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(guest)}
+                      className="mr-2 rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                      aria-label={`Editar ${guest.name}`}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(guest)}
+                      className="rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Eliminar
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

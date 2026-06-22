@@ -1,11 +1,10 @@
-import { getToken } from './auth';
+import { getToken, logout } from './auth';
 import type {
   AuthResponse,
-  CreateEventDto,
   CreateGuestDto,
   Event,
+  EventStats,
   Guest,
-  UpdateEventDto,
   UpdateGuestDto,
   User,
 } from '@/types';
@@ -24,6 +23,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
 
   if (!res.ok) {
+    if (res.status === 401) {
+      logout();
+      return undefined as T;
+    }
+
     let message = `Error ${res.status}`;
     try {
       const body = await res.json();
@@ -62,43 +66,36 @@ export const authApi = {
 export const eventsApi = {
   findAll: () => request<Event[]>('/user/events'),
 
-  findOne: (id: string) => request<Event>(`/admin/events/${id}`),
+  findOne: (id: string) => request<Event>(`/user/events/${id}`),
 
-  create: (data: CreateEventDto) =>
-    request<Event>('/admin/events', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+  getStats: (id: string) => request<EventStats>(`/user/events/${id}/stats`),
 
-  update: (id: string, data: UpdateEventDto) =>
+  update: (id: string, data: Partial<Event>) =>
     request<Event>(`/user/events/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
-
-  remove: (id: string) =>
-    request<void>(`/admin/events/${id}`, { method: 'DELETE' }),
 };
 
 export const guestsApi = {
-  findAll: (eventId: string, page = 1, limit = 20) =>
-    request<Guest[]>(`/admin/events/${eventId}/guests?page=${page}&limit=${limit}`),
+  findAll: (eventId: string) =>
+    request<Guest[]>(`/user/events/${eventId}/guests`),
 
   findOne: (eventId: string, id: string) =>
-    request<Guest>(`/admin/events/${eventId}/guests/${id}`),
+    request<Guest>(`/user/events/${eventId}/guests/${id}`),
 
   create: (eventId: string, data: CreateGuestDto) =>
-    request<Guest>(`/admin/events/${eventId}/guests`, {
+    request<Guest>(`/user/events/${eventId}/guests`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
   update: (eventId: string, id: string, data: UpdateGuestDto) =>
-    request<Guest>(`/admin/events/${eventId}/guests/${id}`, {
-      method: 'PUT',
+    request<Guest>(`/user/events/${eventId}/guests/${id}`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
   remove: (eventId: string, id: string) =>
-    request<void>(`/admin/events/${eventId}/guests/${id}`, { method: 'DELETE' }),
+    request<void>(`/user/events/${eventId}/guests/${id}`, { method: 'DELETE' }),
 };
