@@ -48,6 +48,9 @@ const mockGuest: Guest = {
   eventId: 'event-1',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
+  tickets: 1,
+  tableNumber: null,
+  additionalPhones: [],
 };
 
 describe('GuestsPage', () => {
@@ -135,7 +138,7 @@ describe('GuestsPage', () => {
 
   it('calls guestsApi.create and adds guest to list on form submit', async () => {
     const user = userEvent.setup();
-    const newGuest: Guest = { ...mockGuest, id: 'guest-new', name: 'Carlos Ruiz' };
+    const newGuest: Guest = { ...mockGuest, id: 'guest-new', name: 'Carlos Ruiz', tickets: 1, tableNumber: null, additionalPhones: [] };
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.findAll.mockResolvedValueOnce([mockGuest]);
     mockGuestsApi.create.mockResolvedValueOnce(newGuest);

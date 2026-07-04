@@ -72,6 +72,9 @@ export interface Guest {
   eventId: string;
   createdAt: string;
   updatedAt: string;
+  tickets: number;
+  tableNumber: number | null;
+  additionalPhones: string[];
 }
 
 export interface CreateGuestDto {
@@ -79,6 +82,9 @@ export interface CreateGuestDto {
   phone: string;
   email?: string;
   tableId?: string;
+  tickets?: number;
+  tableNumber?: number;
+  additionalPhones?: string[];
 }
 
 export interface UpdateGuestDto {
@@ -88,6 +94,9 @@ export interface UpdateGuestDto {
   tableId?: string;
   invitationSent?: boolean;
   rsvpStatus?: RsvpStatus;
+  tickets?: number;
+  tableNumber?: number;
+  additionalPhones?: string[];
 }
 
 export interface ApiError {
