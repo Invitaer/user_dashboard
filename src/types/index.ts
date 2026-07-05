@@ -103,3 +103,12 @@ export interface ApiError {
   message: string;
   statusCode?: number;
 }
+
+// Response of the guest notification endpoints. PENDING: the backend delivery
+// (WhatsApp/SMS/Mail) is still mocked — `status: 'mock'` flags that.
+export interface NotificationResult {
+  status: 'mock';
+  pending: true;
+  notifiedCount: number;
+  recipients: { id: string; name: string; phone: string }[];
+}

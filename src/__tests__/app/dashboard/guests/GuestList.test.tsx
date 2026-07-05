@@ -16,6 +16,13 @@ jest.mock('@/lib/api', () => ({
   },
 }));
 
+// Selection props added by the notify feature — defaults for tests not exercising selection
+const selectionProps = {
+  selectedIds: new Set<string>(),
+  onToggleSelect: jest.fn(),
+  onToggleSelectAll: jest.fn(),
+};
+
 const makeGuest = (overrides: Partial<Guest> = {}): Guest => ({
   id: 'guest-1',
   name: 'Test Guest',
@@ -37,7 +44,13 @@ describe('GuestList — rsvpStatus badges', () => {
   it('shows "Confirmada" badge for ACCEPTED guest', () => {
     const guests = [makeGuest({ rsvpStatus: RsvpStatus.ACCEPTED })];
     render(
-      <GuestList eventId="event-1" guests={guests} onGuestDeleted={jest.fn()} onEdit={jest.fn()} />,
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
     );
 
     expect(screen.getByText('Confirmada')).toBeInTheDocument();
@@ -46,7 +59,13 @@ describe('GuestList — rsvpStatus badges', () => {
   it('shows "No asistirá" badge for DECLINED guest', () => {
     const guests = [makeGuest({ rsvpStatus: RsvpStatus.DECLINED })];
     render(
-      <GuestList eventId="event-1" guests={guests} onGuestDeleted={jest.fn()} onEdit={jest.fn()} />,
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
     );
 
     expect(screen.getByText('No asistirá')).toBeInTheDocument();
@@ -55,7 +74,13 @@ describe('GuestList — rsvpStatus badges', () => {
   it('shows "Pendiente" badge for PENDING guest', () => {
     const guests = [makeGuest({ rsvpStatus: RsvpStatus.PENDING })];
     render(
-      <GuestList eventId="event-1" guests={guests} onGuestDeleted={jest.fn()} onEdit={jest.fn()} />,
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
     );
 
     expect(screen.getByText('Pendiente')).toBeInTheDocument();
@@ -68,7 +93,13 @@ describe('GuestList — rsvpStatus badges', () => {
       makeGuest({ id: 'g3', rsvpStatus: RsvpStatus.PENDING }),
     ];
     render(
-      <GuestList eventId="event-1" guests={guests} onGuestDeleted={jest.fn()} onEdit={jest.fn()} />,
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
     );
 
     expect(screen.getByText('Confirmada')).toBeInTheDocument();
@@ -89,6 +120,7 @@ describe('GuestList — onEdit prop', () => {
         guests={[guest]}
         onGuestDeleted={jest.fn()}
         onEdit={handleEdit}
+        {...selectionProps}
       />,
     );
 
@@ -102,7 +134,13 @@ describe('GuestList — onEdit prop', () => {
 describe('GuestList — empty state', () => {
   it('renders empty state message when guests array is empty', () => {
     render(
-      <GuestList eventId="event-1" guests={[]} onGuestDeleted={jest.fn()} onEdit={jest.fn()} />,
+      <GuestList
+        eventId="event-1"
+        guests={[]}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
     );
 
     expect(screen.getByText(/no guests yet/i)).toBeInTheDocument();

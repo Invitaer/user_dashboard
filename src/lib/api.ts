@@ -5,6 +5,7 @@ import type {
   Event,
   EventStats,
   Guest,
+  NotificationResult,
   UpdateGuestDto,
   User,
 } from '@/types';
@@ -98,4 +99,22 @@ export const guestsApi = {
 
   remove: (eventId: string, id: string) =>
     request<void>(`/user/events/${eventId}/guests/${id}`, { method: 'DELETE' }),
+
+  // Notifications. Backend delivery is mocked/pending — see NotificationResult.
+  notifySelected: (eventId: string, guestIds: string[]) =>
+    request<NotificationResult>(`/user/events/${eventId}/guests/notify`, {
+      method: 'POST',
+      body: JSON.stringify({ guestIds }),
+    }),
+
+  notifyAll: (eventId: string) =>
+    request<NotificationResult>(`/user/events/${eventId}/guests/notify-all`, {
+      method: 'POST',
+    }),
+
+  notifyPending: (eventId: string) =>
+    request<NotificationResult>(
+      `/user/events/${eventId}/guests/notify-pending`,
+      { method: 'POST' },
+    ),
 };
