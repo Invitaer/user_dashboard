@@ -104,6 +104,12 @@ export interface ApiError {
   statusCode?: number;
 }
 
+// Server-side paginated response shape (guests search + pagination).
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+}
+
 // Response of the guest notification endpoints. PENDING: the backend delivery
 // (WhatsApp/SMS/Mail) is still mocked — `status: 'mock'` flags that.
 export interface NotificationResult {

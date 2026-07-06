@@ -6,6 +6,7 @@ import type {
   EventStats,
   Guest,
   NotificationResult,
+  PaginatedResult,
   UpdateGuestDto,
   User,
 } from '@/types';
@@ -82,6 +83,30 @@ export const guestsApi = {
   findAll: (eventId: string) =>
     request<Guest[]>(`/user/events/${eventId}/guests`),
 
+  // Server-side search + pagination — `{data,total}`.
+  search: (
+    eventId: string,
+    { search, page = 1, limit = 10 }: { search?: string; page?: number; limit?: number },
+  ) => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    params.set('page', String(page));
+    params.set('limit', String(limit));
+    return request<PaginatedResult<Guest>>(
+      `/user/events/${eventId}/guests?${params.toString()}`,
+    );
+  },
+
+  // All guest ids matching the current filter (unpaginated) — Gmail-style select-all.
+  searchIds: (eventId: string, search?: string) => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    const query = params.toString();
+    return request<string[]>(
+      `/user/events/${eventId}/guests/ids${query ? `?${query}` : ''}`,
+    );
+  },
+
   findOne: (eventId: string, id: string) =>
     request<Guest>(`/user/events/${eventId}/guests/${id}`),
 
@@ -107,14 +132,15 @@ export const guestsApi = {
       body: JSON.stringify({ guestIds }),
     }),
 
-  notifyAll: (eventId: string) =>
+  notifyAll: (eventId: string, search?: string) =>
     request<NotificationResult>(`/user/events/${eventId}/guests/notify-all`, {
       method: 'POST',
+      body: JSON.stringify(search ? { search } : {}),
     }),
 
-  notifyPending: (eventId: string) =>
+  notifyPending: (eventId: string, search?: string) =>
     request<NotificationResult>(
       `/user/events/${eventId}/guests/notify-pending`,
-      { method: 'POST' },
+      { method: 'POST', body: JSON.stringify(search ? { search } : {}) },
     ),
 };

@@ -19,8 +19,10 @@ jest.mock('@/lib/api', () => ({
 // Selection props added by the notify feature — defaults for tests not exercising selection
 const selectionProps = {
   selectedIds: new Set<string>(),
+  totalMatching: 0,
   onToggleSelect: jest.fn(),
   onToggleSelectAll: jest.fn(),
+  onSelectAllMatching: jest.fn(),
 };
 
 const makeGuest = (overrides: Partial<Guest> = {}): Guest => ({
@@ -128,6 +130,124 @@ describe('GuestList — onEdit prop', () => {
 
     expect(handleEdit).toHaveBeenCalledTimes(1);
     expect(handleEdit).toHaveBeenCalledWith(guest);
+  });
+});
+
+describe('GuestList — filter-aware selection (T4.5)', () => {
+  it('marks the header checkbox as checked when all CURRENT PAGE guests are selected, even if selectedIds also holds ids from other pages', () => {
+    const guests = [
+      makeGuest({ id: 'g1' }),
+      makeGuest({ id: 'g2' }),
+      makeGuest({ id: 'g3' }),
+    ];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        // g99 belongs to a different page — must NOT prevent "all selected" on this page
+        selectedIds={new Set(['g1', 'g2', 'g3', 'g99'])}
+        totalMatching={4}
+      />,
+    );
+
+    const headerCheckbox = screen.getByLabelText(/seleccionar todos/i) as HTMLInputElement;
+    expect(headerCheckbox.checked).toBe(true);
+  });
+
+  it('marks the header checkbox as indeterminate when only SOME current-page guests are selected', () => {
+    const guests = [makeGuest({ id: 'g1' }), makeGuest({ id: 'g2' })];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        selectedIds={new Set(['g1'])}
+        totalMatching={2}
+      />,
+    );
+
+    const headerCheckbox = screen.getByLabelText(/seleccionar todos/i) as HTMLInputElement;
+    expect(headerCheckbox.checked).toBe(false);
+    expect(headerCheckbox.indeterminate).toBe(true);
+  });
+
+  it('shows a "select all N matching" banner when the current page is fully selected AND more guests match the filter across other pages', () => {
+    const guests = [makeGuest({ id: 'g1' }), makeGuest({ id: 'g2' })];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        selectedIds={new Set(['g1', 'g2'])}
+        totalMatching={37}
+      />,
+    );
+
+    expect(screen.getByText(/37/)).toBeInTheDocument();
+  });
+
+  it('does NOT show the "select all N matching" banner when totalMatching equals the current page size', () => {
+    const guests = [makeGuest({ id: 'g1' }), makeGuest({ id: 'g2' })];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        selectedIds={new Set(['g1', 'g2'])}
+        totalMatching={2}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /seleccionar.*coinciden/i })).not.toBeInTheDocument();
+  });
+
+  it('calls onSelectAllMatching when the "select all N matching" banner button is clicked', async () => {
+    const user = userEvent.setup();
+    const onSelectAllMatching = jest.fn();
+    const guests = [makeGuest({ id: 'g1' }), makeGuest({ id: 'g2' })];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        selectedIds={new Set(['g1', 'g2'])}
+        totalMatching={37}
+        onSelectAllMatching={onSelectAllMatching}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /seleccionar.*37.*coinciden/i }));
+    expect(onSelectAllMatching).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onToggleSelectAll(true) when the header checkbox is checked (page-level toggle unchanged)', async () => {
+    const user = userEvent.setup();
+    const onToggleSelectAll = jest.fn();
+    const guests = [makeGuest({ id: 'g1' }), makeGuest({ id: 'g2' })];
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={guests}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+        onToggleSelectAll={onToggleSelectAll}
+      />,
+    );
+
+    await user.click(screen.getByLabelText(/seleccionar todos/i));
+    expect(onToggleSelectAll).toHaveBeenCalledWith(true);
   });
 });
 

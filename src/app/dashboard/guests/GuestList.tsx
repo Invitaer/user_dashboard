@@ -25,8 +25,13 @@ interface Props {
   eventId: string;
   guests: Guest[];
   selectedIds: Set<string>;
+  /** Total guests matching the active filter across ALL pages (for select-all-matching). */
+  totalMatching: number;
   onToggleSelect: (guestId: string) => void;
+  /** Toggles selection of the CURRENT page's guests only. */
   onToggleSelectAll: (checked: boolean) => void;
+  /** Gmail-style: select every guest matching the active filter, across all pages. */
+  onSelectAllMatching: () => void;
   onGuestDeleted: (guestId: string) => void;
   onEdit: (guest: Guest) => void;
 }
@@ -35,16 +40,22 @@ export default function GuestList({
   eventId,
   guests,
   selectedIds,
+  totalMatching,
   onToggleSelect,
   onToggleSelectAll,
+  onSelectAllMatching,
   onGuestDeleted,
   onEdit,
 }: Props) {
   const [pendingDelete, setPendingDelete] = useState<Guest | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const allSelected = guests.length > 0 && selectedIds.size === guests.length;
-  const someSelected = selectedIds.size > 0 && !allSelected;
+  // Selection semantics are scoped to the CURRENT PAGE only — selectedIds may
+  // also contain ids from other pages (selection persists across pages).
+  const selectedOnPage = guests.filter((g) => selectedIds.has(g.id)).length;
+  const allSelected = guests.length > 0 && selectedOnPage === guests.length;
+  const someSelected = selectedOnPage > 0 && !allSelected;
+  const showSelectAllMatching = allSelected && totalMatching > guests.length;
 
   const handleDeleteConfirm = async () => {
     if (!pendingDelete) return;
@@ -68,6 +79,18 @@ export default function GuestList({
 
   return (
     <>
+      {showSelectAllMatching && (
+        <div className="mb-2 flex items-center justify-center gap-2 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-700">
+          <span>Los {guests.length} invitados de esta página están seleccionados.</span>
+          <button
+            type="button"
+            onClick={onSelectAllMatching}
+            className="font-semibold underline hover:text-rose-900"
+          >
+            Seleccionar los {totalMatching} invitados que coinciden
+          </button>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-xl ring-1 ring-gray-200">
         <table className="w-full text-sm">
           <thead className="bg-gray-50">

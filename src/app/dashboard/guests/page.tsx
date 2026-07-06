@@ -1,22 +1,34 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { eventsApi, guestsApi } from '@/lib/api';
+import { useDebounce } from '@/hooks/useDebounce';
 import type { Guest, NotificationResult } from '@/types';
 import GuestList from './GuestList';
 import GuestFormModal from './GuestFormModal';
 import type { GuestFormValues } from './GuestFormModal';
 import NotifyResultDialog from './NotifyResultDialog';
+import PaginationControls from './PaginationControls';
 
 type NotifyAction = 'selected' | 'all' | 'pending';
 
 export default function GuestsPage() {
   const [eventId, setEventId] = useState<string | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Selection state
+  // Search + pagination state
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  // Bumped after a successful create/delete to force a refetch of the current
+  // page from the server (server truth for `data` + `total` — see fetch effect).
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Selection state — persists by id across pages and filter changes
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Notification state
@@ -32,23 +44,72 @@ export default function GuestsPage() {
   const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
 
-  // Load event and guests
+  // Load the event once.
   useEffect(() => {
     eventsApi
       .findAll()
-      .then(async (events) => {
+      .then((events) => {
         if (!events || events.length === 0) {
           setError('No event found. Please create your event first.');
+          setLoading(false);
           return;
         }
-        const id = events[0].id;
-        setEventId(id);
-        const list = await guestsApi.findAll(id);
-        setGuests(list ?? []);
+        setEventId(events[0].id);
       })
-      .catch((err: Error) => setError(err.message ?? 'Failed to load guests'))
-      .finally(() => setLoading(false));
+      .catch((err: Error) => {
+        setError(err.message ?? 'Failed to load guests');
+        setLoading(false);
+      });
   }, []);
+
+  // Keep a live ref to the debounced search term — used by async handlers
+  // (e.g. select-all-matching) to detect if the filter changed while an
+  // in-flight request was pending, so a stale response can be discarded.
+  const debouncedSearchRef = useRef(debouncedSearch);
+  useEffect(() => {
+    debouncedSearchRef.current = debouncedSearch;
+  }, [debouncedSearch]);
+
+  // Fetch the current page of guests whenever the filter/page/limit changes,
+  // or a create/delete bumps `refreshKey` to force a refetch of server truth.
+  // `ignore` guards against out-of-order responses: only the LATEST request's
+  // result is ever applied (latest-query-wins).
+  useEffect(() => {
+    if (!eventId) return;
+    let ignore = false;
+
+    guestsApi
+      .search(eventId, { search: debouncedSearch || undefined, page, limit })
+      .then((result) => {
+        if (ignore) return;
+        setGuests(result?.data ?? []);
+        setTotal(result?.total ?? 0);
+      })
+      .catch((err: Error) => {
+        if (!ignore) setError(err.message ?? 'Failed to load guests');
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [eventId, debouncedSearch, page, limit, refreshKey]);
+
+  // Resets `page` to 1 SYNCHRONOUSLY (in the same render as the raw search
+  // change) — not in a separate effect keyed on `debouncedSearch` — so the
+  // fetch effect above only ever fires ONCE per settled search term instead
+  // of racing a stale-page fetch against the correctly-paged one.
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value);
+    setPage(1);
+  };
+
+  const handleLimitChange = (newLimit: number) => {
+    setLimit(newLimit);
+    setPage(1);
+  };
 
   const handleToggleSelect = useCallback((guestId: string) => {
     setSelectedIds((prev) => {
@@ -59,12 +120,36 @@ export default function GuestsPage() {
     });
   }, []);
 
+  // Toggles selection of the CURRENT PAGE's guests only.
   const handleToggleSelectAll = useCallback(
     (checked: boolean) => {
-      setSelectedIds(checked ? new Set(guests.map((g) => g.id)) : new Set());
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const g of guests) {
+          if (checked) next.add(g.id);
+          else next.delete(g.id);
+        }
+        return next;
+      });
     },
     [guests],
   );
+
+  // Gmail-style: select every guest matching the active filter, across all pages.
+  // Stale guard: if the search term changes between the click and the
+  // response arriving, the (now-stale) matching ids for the OLD filter are
+  // discarded instead of being merged into the selection.
+  const handleSelectAllMatching = useCallback(async () => {
+    if (!eventId) return;
+    const searchAtClick = debouncedSearch;
+    const ids = await guestsApi.searchIds(eventId, searchAtClick || undefined);
+    if (debouncedSearchRef.current !== searchAtClick) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      (ids ?? []).forEach((id) => next.add(id));
+      return next;
+    });
+  }, [eventId, debouncedSearch]);
 
   const runNotify = useCallback(
     async (action: NotifyAction, title: string) => {
@@ -76,9 +161,9 @@ export default function GuestsPage() {
         if (action === 'selected') {
           result = await guestsApi.notifySelected(eventId, [...selectedIds]);
         } else if (action === 'all') {
-          result = await guestsApi.notifyAll(eventId);
+          result = await guestsApi.notifyAll(eventId, debouncedSearch || undefined);
         } else {
-          result = await guestsApi.notifyPending(eventId);
+          result = await guestsApi.notifyPending(eventId, debouncedSearch || undefined);
         }
         if (result) setNotifyResult({ title, result });
       } catch (err) {
@@ -87,7 +172,7 @@ export default function GuestsPage() {
         setNotifying(null);
       }
     },
-    [eventId, selectedIds],
+    [eventId, selectedIds, debouncedSearch],
   );
 
   const handleOpenCreate = () => {
@@ -117,7 +202,10 @@ export default function GuestsPage() {
       } else {
         const created = await guestsApi.create(eventId, values);
         if (created) {
-          setGuests((prev) => [created, ...prev]);
+          // Refetch from the server instead of prepending locally — the new
+          // guest may not even match the active filter, and a local splice
+          // would desync `total`/the page contents from server truth.
+          setRefreshKey((k) => k + 1);
         }
       }
       setModalOpen(false);
@@ -128,13 +216,15 @@ export default function GuestsPage() {
   };
 
   const handleGuestDeleted = (guestId: string) => {
-    setGuests((prev) => prev.filter((g) => g.id !== guestId));
     setSelectedIds((prev) => {
       if (!prev.has(guestId)) return prev;
       const next = new Set(prev);
       next.delete(guestId);
       return next;
     });
+    // Refetch from the server — `total` and the page contents (e.g. whether
+    // a guest shifts in from the next page) can only be known server-side.
+    setRefreshKey((k) => k + 1);
   };
 
   if (loading) {
@@ -170,6 +260,17 @@ export default function GuestsPage() {
           >
             Nuevo invitado
           </button>
+        </div>
+
+        <div className="mb-4">
+          <input
+            type="search"
+            value={search}
+            onChange={handleSearchChange}
+            placeholder="Buscar por nombre, email o teléfono…"
+            aria-label="Buscar invitados"
+            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-rose-500 focus:ring-rose-500"
+          />
         </div>
 
         {/* Notify toolbar */}
@@ -211,12 +312,24 @@ export default function GuestsPage() {
           </div>
         )}
 
+        <div className="mb-4">
+          <PaginationControls
+            page={page}
+            limit={limit}
+            total={total}
+            onPageChange={setPage}
+            onLimitChange={handleLimitChange}
+          />
+        </div>
+
         <GuestList
           eventId={eventId!}
           guests={guests}
           selectedIds={selectedIds}
+          totalMatching={total}
           onToggleSelect={handleToggleSelect}
           onToggleSelectAll={handleToggleSelectAll}
+          onSelectAllMatching={handleSelectAllMatching}
           onGuestDeleted={handleGuestDeleted}
           onEdit={handleOpenEdit}
         />
