@@ -1,33 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { eventsApi } from '@/lib/api';
-import type { Event, EventStats } from '@/types';
 import StatCard from '@/components/StatCard';
 
 export default function DashboardPage() {
-  const [event, setEvent] = useState<Event | null>(null);
-  const [stats, setStats] = useState<EventStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [empty, setEmpty] = useState(false);
+  // refetchOnWindowFocus (configured globally) re-pulls these on tab/route
+  // re-entry, so confirmation stats reflect guests who just RSVP'd.
+  const { data: events, isPending: eventsLoading } = useQuery({
+    queryKey: ['events'],
+    queryFn: () => eventsApi.findAll(),
+  });
 
-  useEffect(() => {
-    eventsApi
-      .findAll()
-      .then(async (events) => {
-        if (!events || events.length === 0) {
-          setEmpty(true);
-          return;
-        }
-        const first = events[0];
-        setEvent(first);
-        const eventStats = await eventsApi.getStats(first.id);
-        setStats(eventStats);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  const event = events?.[0] ?? null;
 
-  if (loading) {
+  const { data: stats } = useQuery({
+    queryKey: ['event-stats', event?.id],
+    queryFn: () => eventsApi.getStats(event!.id),
+    enabled: !!event,
+  });
+
+  if (eventsLoading) {
     return (
       <div className="flex items-center justify-center p-8">
         <p className="text-gray-500">Cargando...</p>
@@ -35,7 +28,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (empty || !event) {
+  if (!event) {
     return (
       <div className="p-8">
         <p className="text-gray-500">No tienes ningún evento asignado.</p>

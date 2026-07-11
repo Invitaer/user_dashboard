@@ -17,15 +17,52 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Invitación', href: '/dashboard/invitacion' },
 ];
 
-export default function Sidebar() {
+interface Props {
+  /** Controls the off-canvas drawer visibility (mobile) and desktop collapse. */
+  isOpen?: boolean;
+  /** Invoked to dismiss the drawer (backdrop tap, close button, mobile nav). */
+  onClose?: () => void;
+}
+
+export default function Sidebar({ isOpen = true, onClose }: Props) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
+  // Dismiss the drawer after navigating on mobile only; on desktop the sidebar
+  // stays put so it doesn't collapse on every route change.
+  const handleNavClick = () => {
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
+      onClose?.();
+    }
+  };
+
   return (
-    <aside className="flex h-screen w-56 flex-col border-r border-gray-200 bg-white px-4 py-6">
-      <div className="mb-8">
+    <aside
+      className={[
+        'fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col border-r border-gray-200 bg-white px-4 py-6 transition-transform duration-200 md:static md:z-auto md:w-56 md:shrink-0',
+        isOpen ? 'translate-x-0' : '-translate-x-full md:hidden',
+      ].join(' ')}
+    >
+      <div className="mb-8 flex items-center justify-between">
         <span className="text-lg font-bold text-rose-600">Invitae</span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar menú"
+          className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 md:hidden"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <nav className="flex flex-col gap-1">
@@ -36,6 +73,7 @@ export default function Sidebar() {
             <Link
               key={href}
               href={href}
+              onClick={handleNavClick}
               aria-current={isActive ? 'page' : undefined}
               className={[
                 'rounded-lg px-3 py-2 text-sm font-medium transition-colors',

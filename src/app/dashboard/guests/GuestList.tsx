@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { guestsApi } from '@/lib/api';
 import type { Guest } from '@/types';
 import { RsvpStatus } from '@/types';
+import { buildInvitationUrl } from '@/lib/invitation';
 import DeleteConfirmDialog from './DeleteConfirmDialog';
+import InvitationLinkDialog from './InvitationLinkDialog';
 
 const rsvpBadge: Record<RsvpStatus, { label: string; className: string }> = {
   [RsvpStatus.ACCEPTED]: {
@@ -23,6 +25,8 @@ const rsvpBadge: Record<RsvpStatus, { label: string; className: string }> = {
 
 interface Props {
   eventId: string;
+  /** Event slug — used to build each guest's public invitation link. */
+  slug?: string;
   guests: Guest[];
   selectedIds: Set<string>;
   /** Total guests matching the active filter across ALL pages (for select-all-matching). */
@@ -38,6 +42,7 @@ interface Props {
 
 export default function GuestList({
   eventId,
+  slug,
   guests,
   selectedIds,
   totalMatching,
@@ -49,6 +54,7 @@ export default function GuestList({
 }: Props) {
   const [pendingDelete, setPendingDelete] = useState<Guest | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [linkGuest, setLinkGuest] = useState<Guest | null>(null);
 
   // Selection semantics are scoped to the CURRENT PAGE only — selectedIds may
   // also contain ids from other pages (selection persists across pages).
@@ -95,7 +101,7 @@ export default function GuestList({
         <table className="w-full text-sm">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-4 py-3 text-left">
+              <th className="w-px px-4 py-3 text-left">
                 <input
                   type="checkbox"
                   aria-label="Seleccionar todos"
@@ -107,10 +113,14 @@ export default function GuestList({
                   onChange={(e) => onToggleSelectAll(e.target.checked)}
                 />
               </th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Nombre</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Email</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Teléfono</th>
-              <th className="px-4 py-3 text-left font-medium text-gray-600">Estado</th>
+              <th className="w-full px-4 py-3 text-left font-medium text-gray-600">Nombre</th>
+              <th className="hidden whitespace-nowrap px-4 py-3 text-left font-medium text-gray-600 md:table-cell">
+                Email
+              </th>
+              <th className="hidden whitespace-nowrap px-4 py-3 text-left font-medium text-gray-600 sm:table-cell">
+                Teléfono
+              </th>
+              <th className="whitespace-nowrap px-4 py-3 text-left font-medium text-gray-600">Estado</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -119,7 +129,7 @@ export default function GuestList({
               const badge = rsvpBadge[guest.rsvpStatus];
               const selected = selectedIds.has(guest.id);
               return (
-                <tr key={guest.id} className={selected ? 'bg-rose-50/50' : undefined}>
+                <tr key={guest.id} className={selected ? 'bg-rose-100' : undefined}>
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
@@ -130,16 +140,20 @@ export default function GuestList({
                     />
                   </td>
                   <td className="px-4 py-3 font-medium text-gray-900">{guest.name}</td>
-                  <td className="px-4 py-3 text-gray-600">{guest.email ?? '—'}</td>
-                  <td className="px-4 py-3 text-gray-600">{guest.phone || '—'}</td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-4 py-3 text-gray-600 md:table-cell">
+                    {guest.email ?? '—'}
+                  </td>
+                  <td className="hidden px-4 py-3 text-gray-600 sm:table-cell">
+                    {guest.phone || '—'}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
                     >
                       {badge.label}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => onEdit(guest)}
@@ -148,6 +162,16 @@ export default function GuestList({
                     >
                       Editar
                     </button>
+                    {slug && (
+                      <button
+                        type="button"
+                        onClick={() => setLinkGuest(guest)}
+                        className="mr-2 rounded-lg px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        aria-label={`Ver link de invitación de ${guest.name}`}
+                      >
+                        Link
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPendingDelete(guest)}
@@ -168,6 +192,14 @@ export default function GuestList({
           guestName={pendingDelete.name}
           onConfirm={isDeleting ? () => {} : handleDeleteConfirm}
           onCancel={() => setPendingDelete(null)}
+        />
+      )}
+
+      {linkGuest && slug && (
+        <InvitationLinkDialog
+          guestName={linkGuest.name}
+          url={buildInvitationUrl(slug, linkGuest.id)}
+          onClose={() => setLinkGuest(null)}
         />
       )}
     </>

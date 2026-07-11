@@ -14,6 +14,7 @@ type NotifyAction = 'selected' | 'all' | 'pending';
 
 export default function GuestsPage() {
   const [eventId, setEventId] = useState<string | null>(null);
+  const [eventSlug, setEventSlug] = useState<string | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -55,6 +56,7 @@ export default function GuestsPage() {
           return;
         }
         setEventId(events[0].id);
+        setEventSlug(events[0].slug);
       })
       .catch((err: Error) => {
         setError(err.message ?? 'Failed to load guests');
@@ -249,8 +251,8 @@ export default function GuestsPage() {
   const busy = notifying !== null;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-rose-50 to-pink-50 p-6">
-      <div className="mx-auto max-w-3xl">
+    <main className="min-h-screen bg-gradient-to-br from-rose-50 to-pink-50 p-4 sm:p-6">
+      <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">Invitados</h1>
           <button
@@ -324,6 +326,7 @@ export default function GuestsPage() {
 
         <GuestList
           eventId={eventId!}
+          slug={eventSlug ?? undefined}
           guests={guests}
           selectedIds={selectedIds}
           totalMatching={total}

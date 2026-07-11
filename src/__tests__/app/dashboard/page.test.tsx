@@ -1,9 +1,14 @@
 /**
- * T3.12 — Dashboard overview page test (TEST FIRST)
- * Scenarios: event + stats display, empty state
+ * Dashboard overview page — now backed by @tanstack/react-query.
+ * Scenarios: event + stats display, empty state, and refetch-on-window-focus.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query';
 import DashboardPage from '@/app/dashboard/page';
 
 // Mock the API module
@@ -38,29 +43,42 @@ const mockStats = {
   notAccepted: 2,
 };
 
+// Each test gets a fresh client. retry:false keeps failures deterministic;
+// refetchOnWindowFocus stays at its default (true) so the focus test is real.
+function renderDashboard() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <DashboardPage />
+    </QueryClientProvider>,
+  );
+}
+
 describe('DashboardPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    focusManager.setFocused(undefined); // reset to browser-driven default
   });
 
   it('renders event name, slug, and date when event exists', async () => {
-    mockFindAll.mockResolvedValueOnce([mockEvent]);
-    mockGetStats.mockResolvedValueOnce(mockStats);
+    mockFindAll.mockResolvedValue([mockEvent]);
+    mockGetStats.mockResolvedValue(mockStats);
 
-    render(<DashboardPage />);
+    renderDashboard();
 
     await waitFor(() => {
       expect(screen.getByText('Mi Boda')).toBeInTheDocument();
     });
-
     expect(screen.getByText('mi-boda')).toBeInTheDocument();
   });
 
   it('renders all 5 stat cards with correct values', async () => {
-    mockFindAll.mockResolvedValueOnce([mockEvent]);
-    mockGetStats.mockResolvedValueOnce(mockStats);
+    mockFindAll.mockResolvedValue([mockEvent]);
+    mockGetStats.mockResolvedValue(mockStats);
 
-    render(<DashboardPage />);
+    renderDashboard();
 
     await waitFor(() => {
       expect(screen.getByText('Total')).toBeInTheDocument();
@@ -79,9 +97,9 @@ describe('DashboardPage', () => {
   });
 
   it('renders empty-state message when no events exist', async () => {
-    mockFindAll.mockResolvedValueOnce([]);
+    mockFindAll.mockResolvedValue([]);
 
-    render(<DashboardPage />);
+    renderDashboard();
 
     await waitFor(() => {
       expect(
@@ -93,13 +111,38 @@ describe('DashboardPage', () => {
   });
 
   it('calls getStats with the event id', async () => {
-    mockFindAll.mockResolvedValueOnce([mockEvent]);
-    mockGetStats.mockResolvedValueOnce(mockStats);
+    mockFindAll.mockResolvedValue([mockEvent]);
+    mockGetStats.mockResolvedValue(mockStats);
 
-    render(<DashboardPage />);
+    renderDashboard();
 
     await waitFor(() => {
       expect(mockGetStats).toHaveBeenCalledWith('event-1');
+    });
+  });
+
+  it('refetches events and stats when the window regains focus', async () => {
+    mockFindAll.mockResolvedValue([mockEvent]);
+    mockGetStats.mockResolvedValue(mockStats);
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByText('Mi Boda')).toBeInTheDocument();
+    });
+
+    const findAllBefore = mockFindAll.mock.calls.length;
+    const getStatsBefore = mockGetStats.mock.calls.length;
+
+    // Simulate leaving and returning to the tab.
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await waitFor(() => {
+      expect(mockFindAll.mock.calls.length).toBeGreaterThan(findAllBefore);
+      expect(mockGetStats.mock.calls.length).toBeGreaterThan(getStatsBefore);
     });
   });
 });

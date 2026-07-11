@@ -251,6 +251,70 @@ describe('GuestList — filter-aware selection (T4.5)', () => {
   });
 });
 
+describe('GuestList — invitation link button', () => {
+  it('does NOT render the Link button when no slug is provided', () => {
+    render(
+      <GuestList
+        eventId="event-1"
+        guests={[makeGuest()]}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /link de invitaci/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders a Link button between Edit and Delete when a slug is provided', () => {
+    render(
+      <GuestList
+        eventId="event-1"
+        slug="mi-boda"
+        guests={[makeGuest({ name: 'Susan' })]}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
+    );
+
+    const actions = screen.getByRole('row', { name: /susan/i });
+    const buttons = actions.querySelectorAll('button');
+    const labels = Array.from(buttons).map((b) => b.textContent);
+    // Order within the actions cell: Editar → Link → Eliminar
+    expect(labels).toEqual(
+      expect.arrayContaining(['Editar', 'Link', 'Eliminar']),
+    );
+    expect(labels.indexOf('Link')).toBeGreaterThan(labels.indexOf('Editar'));
+    expect(labels.indexOf('Link')).toBeLessThan(labels.indexOf('Eliminar'));
+  });
+
+  it('opens a dialog showing the per-guest invitation URL when Link is clicked', async () => {
+    const user = userEvent.setup();
+    render(
+      <GuestList
+        eventId="event-1"
+        slug="boda-susan-y-nacho-24-10-2027"
+        guests={[makeGuest({ id: 'guest-42', name: 'Nacho' })]}
+        onGuestDeleted={jest.fn()}
+        onEdit={jest.fn()}
+        {...selectionProps}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /ver link de invitaci.n de nacho/i }),
+    );
+
+    const input = screen.getByLabelText(/url de la invitaci/i) as HTMLInputElement;
+    expect(input.value).toBe(
+      'http://localhost:3030/boda-susan-y-nacho-24-10-2027?guest=guest-42',
+    );
+  });
+});
+
 describe('GuestList — empty state', () => {
   it('renders empty state message when guests array is empty', () => {
     render(
