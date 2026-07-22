@@ -10,6 +10,7 @@ import {
   focusManager,
 } from '@tanstack/react-query';
 import DashboardPage from '@/app/dashboard/page';
+import type { EventStats } from '@/types';
 
 // Mock the API module
 jest.mock('@/lib/api', () => ({
@@ -35,9 +36,12 @@ const mockEvent = {
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-const mockStats = {
+// Typed on purpose: an untyped literal let `confirmed` linger here after the
+// API renamed the field to `notified`, so the "Notificados" card silently
+// rendered undefined instead of failing.
+const mockStats: EventStats = {
   total: 10,
-  confirmed: 7,
+  notified: 7,
   notConfirmed: 3,
   accepted: 5,
   notAccepted: 2,
