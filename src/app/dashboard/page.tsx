@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { eventsApi } from '@/lib/api';
 import StatCard from '@/components/StatCard';
+import { eventsApi } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
 
 export default function DashboardPage() {
   // refetchOnWindowFocus (configured globally) re-pulls these on tab/route
@@ -65,7 +65,7 @@ export default function DashboardPage() {
       {stats && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label="Total" value={stats.total} />
-          <StatCard label="Confirmados" value={stats.confirmed} />
+          <StatCard label="Notificados" value={stats.notified} />
           <StatCard label="No Confirmados" value={stats.notConfirmed} />
           <StatCard label="Aceptaron" value={stats.accepted} />
           <StatCard label="No Aceptaron" value={stats.notAccepted} />

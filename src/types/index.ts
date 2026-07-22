@@ -16,7 +16,7 @@ export enum RsvpStatus {
 
 export interface EventStats {
   total: number;
-  confirmed: number;
+  notified: number;
   notConfirmed: number;
   accepted: number;
   notAccepted: number;
