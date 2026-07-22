@@ -88,7 +88,7 @@ describe('DashboardPage', () => {
       expect(screen.getByText('Total')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Confirmados')).toBeInTheDocument();
+    expect(screen.getByText('Notificados')).toBeInTheDocument();
     expect(screen.getByText('No Confirmados')).toBeInTheDocument();
     expect(screen.getByText('Aceptaron')).toBeInTheDocument();
     expect(screen.getByText('No Aceptaron')).toBeInTheDocument();

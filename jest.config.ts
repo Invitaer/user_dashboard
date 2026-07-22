@@ -1,5 +1,8 @@
 import type { Config } from 'jest'
-import nextJest from 'next/jest'
+// Explicit `.js`: Jest 30 loads a TS config through native ESM import, which
+// resolves the specifier as a file path and does not consult next's export
+// map — bare 'next/jest' fails with ERR_MODULE_NOT_FOUND.
+import nextJest from 'next/jest.js'
 
 const createJestConfig = nextJest({ dir: './' })
 
