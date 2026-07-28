@@ -10,6 +10,7 @@ import {
   focusManager,
 } from '@tanstack/react-query';
 import DashboardPage from '@/app/dashboard/page';
+import { LIVE_REFETCH_INTERVAL_MS } from '@/lib/liveQuery';
 import type { EventStats } from '@/types';
 
 // Mock the API module
@@ -123,6 +124,35 @@ describe('DashboardPage', () => {
     await waitFor(() => {
       expect(mockGetStats).toHaveBeenCalledWith('event-1');
     });
+  });
+
+  it('refreshes the stats on an interval while the page stays open', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFindAll.mockResolvedValue([mockEvent]);
+      mockGetStats
+        .mockResolvedValueOnce(mockStats)
+        .mockResolvedValue({ ...mockStats, accepted: 6, notConfirmed: 2 });
+
+      renderDashboard();
+
+      await waitFor(() => {
+        expect(screen.getByText('Mi Boda')).toBeInTheDocument();
+      });
+      expect(screen.getByText('5')).toBeInTheDocument(); // Aceptaron
+
+      // Nobody touched the tab — a guest confirmed from their own phone.
+      await act(async () => {
+        jest.advanceTimersByTime(LIVE_REFETCH_INTERVAL_MS);
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText('6')).toBeInTheDocument();
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('refetches events and stats when the window regains focus', async () => {

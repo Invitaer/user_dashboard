@@ -2,23 +2,31 @@
 
 import StatCard from '@/components/StatCard';
 import { eventsApi } from '@/lib/api';
+import { LIVE_REFETCH_INTERVAL_MS, queryKeys } from '@/lib/liveQuery';
+import { useGuestRsvpStream } from '@/hooks/useGuestRsvpStream';
 import { useQuery } from '@tanstack/react-query';
 
 export default function DashboardPage() {
-  // refetchOnWindowFocus (configured globally) re-pulls these on tab/route
-  // re-entry, so confirmation stats reflect guests who just RSVP'd.
+  // Not polled: the event itself only changes from this app, so window focus
+  // (configured globally) is enough to pick up an edit made elsewhere.
   const { data: events, isPending: eventsLoading } = useQuery({
-    queryKey: ['events'],
+    queryKey: queryKeys.events,
     queryFn: () => eventsApi.findAll(),
   });
 
   const event = events?.[0] ?? null;
 
+  // RSVP counts move when a guest confirms from their own phone, which produces
+  // no focus or navigation event here. The SSE stream below pushes those the
+  // instant they happen; the interval is only the fallback. See liveQuery.ts.
   const { data: stats } = useQuery({
-    queryKey: ['event-stats', event?.id],
+    queryKey: queryKeys.eventStats(event?.id ?? ''),
     queryFn: () => eventsApi.getStats(event!.id),
     enabled: !!event,
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
   });
+
+  useGuestRsvpStream(event?.id ?? null);
 
   if (eventsLoading) {
     return (

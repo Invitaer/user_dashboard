@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { eventsApi, guestsApi } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useGuestRsvpStream } from '@/hooks/useGuestRsvpStream';
+import { LIVE_REFETCH_INTERVAL_MS, queryKeys } from '@/lib/liveQuery';
 import type { Guest, NotificationResult } from '@/types';
 import GuestList from './GuestList';
 import GuestFormModal from './GuestFormModal';
@@ -13,21 +16,13 @@ import PaginationControls from './PaginationControls';
 type NotifyAction = 'selected' | 'all' | 'pending';
 
 export default function GuestsPage() {
-  const [eventId, setEventId] = useState<string | null>(null);
-  const [eventSlug, setEventSlug] = useState<string | null>(null);
-  const [guests, setGuests] = useState<Guest[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   // Search + pagination state
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  // Bumped after a successful create/delete to force a refetch of the current
-  // page from the server (server truth for `data` + `total` — see fetch effect).
-  const [refreshKey, setRefreshKey] = useState(0);
 
   // Selection state — persists by id across pages and filter changes
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -45,24 +40,61 @@ export default function GuestsPage() {
   const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
 
-  // Load the event once.
-  useEffect(() => {
-    eventsApi
-      .findAll()
-      .then((events) => {
-        if (!events || events.length === 0) {
-          setError('No event found. Please create your event first.');
-          setLoading(false);
-          return;
-        }
-        setEventId(events[0].id);
-        setEventSlug(events[0].slug);
-      })
-      .catch((err: Error) => {
-        setError(err.message ?? 'Failed to load guests');
-        setLoading(false);
-      });
-  }, []);
+  // Shares the ['events'] cache entry with /dashboard, so moving between the
+  // two routes doesn't re-fetch the event twice.
+  const {
+    data: events,
+    isPending: eventsPending,
+    error: eventsError,
+  } = useQuery({
+    queryKey: queryKeys.events,
+    queryFn: () => eventsApi.findAll(),
+  });
+
+  const event = events?.[0] ?? null;
+  const eventId = event?.id ?? null;
+  const eventSlug = event?.slug ?? null;
+
+  const searchParams = {
+    search: debouncedSearch || undefined,
+    page,
+    limit,
+  };
+
+  // The query key carries the whole filter, so react-query — not a manual
+  // `ignore` flag — is what discards out-of-order responses: a late reply for
+  // an older filter lands in that filter's own cache entry, which nothing is
+  // observing any more.
+  const {
+    data: guestPage,
+    isPending: guestsPending,
+    error: guestsError,
+  } = useQuery({
+    queryKey: queryKeys.guestPage(eventId ?? '', searchParams),
+    queryFn: () => guestsApi.search(eventId!, searchParams),
+    enabled: !!eventId,
+    // Fallback only — the SSE stream below is what delivers a confirmation as
+    // it happens. See liveQuery.ts for why focus refetching cannot cover this.
+    refetchInterval: LIVE_REFETCH_INTERVAL_MS,
+    // Holds the current rows on screen while the next filter/page (or a poll)
+    // resolves, so a background refresh never flashes the loading screen.
+    placeholderData: keepPreviousData,
+  });
+
+  const guests = guestPage?.data ?? [];
+  const total = guestPage?.total ?? 0;
+
+  useGuestRsvpStream(eventId);
+
+  // A guest change also moves the dashboard's counters. Invalidating both keys
+  // means /dashboard cannot serve stale stats when the user navigates back to
+  // it, even though it isn't mounted right now.
+  const invalidateGuestData = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.guests });
+    if (eventId) {
+      queryClient.invalidateQueries({ queryKey: queryKeys.eventStats(eventId) });
+    }
+  }, [queryClient, eventId]);
 
   // Keep a live ref to the debounced search term — used by async handlers
   // (e.g. select-all-matching) to detect if the filter changed while an
@@ -72,37 +104,10 @@ export default function GuestsPage() {
     debouncedSearchRef.current = debouncedSearch;
   }, [debouncedSearch]);
 
-  // Fetch the current page of guests whenever the filter/page/limit changes,
-  // or a create/delete bumps `refreshKey` to force a refetch of server truth.
-  // `ignore` guards against out-of-order responses: only the LATEST request's
-  // result is ever applied (latest-query-wins).
-  useEffect(() => {
-    if (!eventId) return;
-    let ignore = false;
-
-    guestsApi
-      .search(eventId, { search: debouncedSearch || undefined, page, limit })
-      .then((result) => {
-        if (ignore) return;
-        setGuests(result?.data ?? []);
-        setTotal(result?.total ?? 0);
-      })
-      .catch((err: Error) => {
-        if (!ignore) setError(err.message ?? 'Failed to load guests');
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [eventId, debouncedSearch, page, limit, refreshKey]);
-
   // Resets `page` to 1 SYNCHRONOUSLY (in the same render as the raw search
   // change) — not in a separate effect keyed on `debouncedSearch` — so the
-  // fetch effect above only ever fires ONCE per settled search term instead
-  // of racing a stale-page fetch against the correctly-paged one.
+  // query key only settles ONCE per settled search term instead of racing a
+  // stale-page fetch against the correctly-paged one.
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     setPage(1);
@@ -168,13 +173,16 @@ export default function GuestsPage() {
           result = await guestsApi.notifyPending(eventId, debouncedSearch || undefined);
         }
         if (result) setNotifyResult({ title, result });
+        // Notifying flips `invitationSent`, which the dashboard counts as
+        // "Notificados".
+        invalidateGuestData();
       } catch (err) {
         setNotifyError((err as Error).message ?? 'No se pudo notificar');
       } finally {
         setNotifying(null);
       }
     },
-    [eventId, selectedIds, debouncedSearch],
+    [eventId, selectedIds, debouncedSearch, invalidateGuestData],
   );
 
   const handleOpenCreate = () => {
@@ -197,19 +205,14 @@ export default function GuestsPage() {
     setModalLoading(true);
     try {
       if (editingGuest) {
-        const updated = await guestsApi.update(eventId, editingGuest.id, values);
-        if (updated) {
-          setGuests((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
-        }
+        await guestsApi.update(eventId, editingGuest.id, values);
       } else {
-        const created = await guestsApi.create(eventId, values);
-        if (created) {
-          // Refetch from the server instead of prepending locally — the new
-          // guest may not even match the active filter, and a local splice
-          // would desync `total`/the page contents from server truth.
-          setRefreshKey((k) => k + 1);
-        }
+        await guestsApi.create(eventId, values);
       }
+      // Invalidate instead of splicing locally: a new or edited guest may not
+      // even match the active filter, and `total`/page contents can only be
+      // known server-side.
+      invalidateGuestData();
       setModalOpen(false);
       setEditingGuest(null);
     } finally {
@@ -224,12 +227,13 @@ export default function GuestsPage() {
       next.delete(guestId);
       return next;
     });
-    // Refetch from the server — `total` and the page contents (e.g. whether
-    // a guest shifts in from the next page) can only be known server-side.
-    setRefreshKey((k) => k + 1);
+    invalidateGuestData();
   };
 
-  if (loading) {
+  // `guestsPending` is only true on the very first load — `keepPreviousData`
+  // keeps it false for polls and filter changes, so this screen never replaces
+  // an already-rendered list.
+  if (eventsPending || (eventId !== null && guestsPending)) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <p className="text-gray-500">Loading guests...</p>
@@ -237,11 +241,16 @@ export default function GuestsPage() {
     );
   }
 
-  if (error) {
+  // Single early return rather than a computed `error` string: it is what
+  // narrows `eventId` to non-null for everything below, including GuestList.
+  const loadError = eventsError ?? guestsError;
+  if (loadError || !eventId) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
         <div role="alert" className="rounded-xl bg-red-50 px-6 py-4 text-red-700">
-          {error}
+          {loadError
+            ? (loadError.message ?? 'Failed to load guests')
+            : 'No event found. Please create your event first.'}
         </div>
       </div>
     );
@@ -325,7 +334,7 @@ export default function GuestsPage() {
         </div>
 
         <GuestList
-          eventId={eventId!}
+          eventId={eventId}
           slug={eventSlug ?? undefined}
           guests={guests}
           selectedIds={selectedIds}
