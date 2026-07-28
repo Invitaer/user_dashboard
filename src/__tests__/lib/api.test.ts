@@ -5,14 +5,121 @@
 
 // Mock lib/auth before importing api
 jest.mock('@/lib/auth', () => ({
-  getToken: jest.fn(() => null),
   logout: jest.fn(),
 }));
 
-import { eventsApi, guestsApi } from '@/lib/api';
+import { authApi, eventsApi, guestsApi } from '@/lib/api';
 import { logout } from '@/lib/auth';
 
 const mockLogout = logout as jest.MockedFunction<typeof logout>;
+
+describe('authApi.me() — identity probe, not a guarded call', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn();
+  });
+
+  it('treats 401 as "nobody is signed in" instead of ending the session', async () => {
+    // On /login a 401 here is the EXPECTED answer. Routing it through the
+    // session-expiry path redirects to /login, which remounts the provider,
+    // which probes again — an infinite reload loop.
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Unauthorized' }),
+    } as Response);
+
+    const result = await authApi.me();
+
+    expect(mockLogout).not.toHaveBeenCalled();
+    expect(result).toBeUndefined();
+  });
+
+  it('does not leak its opt-out flag into the fetch options', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'u1' }),
+    } as Response);
+
+    await authApi.me();
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(init).not.toHaveProperty('endSessionOn401');
+    expect(init.credentials).toBe('include');
+  });
+
+  it('leaves every other endpoint on the session-expiry path', async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Unauthorized' }),
+    } as Response);
+
+    await eventsApi.findAll();
+
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('authApi.resendVerification() — unauthenticated by definition', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 202,
+      json: async () => ({ message: 'ok' }),
+    } as Response);
+  });
+
+  it('POSTs the address to /auth/resend-verification', async () => {
+    await authApi.resendVerification('ana@example.com');
+
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('http://localhost:3000/auth/resend-verification');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ email: 'ana@example.com' });
+  });
+
+  it('does not end the session on 401 — the caller has none to end', async () => {
+    // This runs on /login, where nobody is signed in. Routing it through the
+    // expiry path would redirect to /login and remount the caller.
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Unauthorized' }),
+    } as Response);
+
+    await authApi.resendVerification('ana@example.com');
+
+    expect(mockLogout).not.toHaveBeenCalled();
+  });
+});
+
+describe('api request() — cookie session transport', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    } as Response);
+  });
+
+  it('sends credentials so the browser attaches the httpOnly session cookie', async () => {
+    await eventsApi.findAll();
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(init.credentials).toBe('include');
+  });
+
+  it('sends no Authorization header — the JWT is no longer readable by JS', async () => {
+    await eventsApi.findAll();
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(init.headers).not.toHaveProperty('Authorization');
+  });
+});
 
 describe('api request() — 401 interceptor', () => {
   beforeEach(() => {
