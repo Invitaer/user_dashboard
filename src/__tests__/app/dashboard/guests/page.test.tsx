@@ -7,6 +7,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import GuestsPage from '@/app/dashboard/guests/page';
 import { RsvpStatus } from '@/types';
 import type { Guest, Event, PaginatedResult } from '@/types';
@@ -68,6 +69,19 @@ const page1Result = (overrides: Partial<PaginatedResult<Guest>> = {}): Paginated
   ...overrides,
 });
 
+// The page reads its data through react-query, so every render needs a client.
+// A FRESH one per test — a shared client would leak cached pages between tests.
+// retry:false keeps failures deterministic; nothing else is overridden, so the
+// page's own refetchInterval/placeholderData stay under test.
+const renderPage = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <GuestsPage />
+    </QueryClientProvider>,
+  );
+
 describe('GuestsPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -75,7 +89,7 @@ describe('GuestsPage', () => {
 
   it('renders loading state initially', () => {
     mockEventsApi.findAll.mockReturnValue(new Promise(() => {})); // never resolves
-    render(<GuestsPage />);
+    renderPage();
 
     expect(screen.getByText(/loading guests/i)).toBeInTheDocument();
   });
@@ -84,7 +98,7 @@ describe('GuestsPage', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -101,7 +115,7 @@ describe('GuestsPage', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result({ data: [], total: 0 }));
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText(/no guests yet/i)).toBeInTheDocument();
@@ -111,7 +125,7 @@ describe('GuestsPage', () => {
   it('renders error when no event found', async () => {
     mockEventsApi.findAll.mockResolvedValueOnce([]);
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -123,7 +137,7 @@ describe('GuestsPage', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -140,7 +154,7 @@ describe('GuestsPage', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -159,7 +173,7 @@ describe('GuestsPage', () => {
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
     mockGuestsApi.create.mockResolvedValueOnce(newGuest);
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -200,7 +214,7 @@ describe('GuestsPage', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -217,7 +231,7 @@ describe('GuestsPage', () => {
     mockGuestsApi.search.mockResolvedValueOnce(page1Result({ data: [mockGuest], total: 1 }));
     mockGuestsApi.remove.mockResolvedValueOnce(undefined);
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -259,7 +273,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValue(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await act(async () => {
       await Promise.resolve();
@@ -298,7 +312,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       page1Result({ data: [makeGuest()], total: 37 }),
     );
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -356,7 +370,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       page1Result({ data: [makeGuest()], total: 37 }),
     );
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -403,7 +417,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
     mockEventsApi.findAll.mockResolvedValueOnce([mockEvent]);
     mockGuestsApi.search.mockResolvedValueOnce(page1Result());
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -455,7 +469,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       page1Result({ data: [makeGuest()], total: 37 }),
     );
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -494,7 +508,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       page1Result({ data: [makeGuest()], total: 37 }),
     );
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -528,7 +542,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       page1Result({ data: [makeGuest()], total: 37 }),
     );
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
@@ -586,7 +600,7 @@ describe('GuestsPage — debounced search + pagination (T4.3)', () => {
       recipients: [],
     });
 
-    render(<GuestsPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ana García')).toBeInTheDocument();
