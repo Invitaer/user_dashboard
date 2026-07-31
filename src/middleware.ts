@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { SESSION_COOKIE } from '@/lib/session';
 
 const PUBLIC_PATHS = ['/login', '/api/auth/callback'];
 
@@ -18,7 +19,7 @@ function decodeExp(token: string): number | null {
 }
 
 export function middleware(request: NextRequest) {
-  const token = request.cookies.get('auth_token')?.value;
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
   const { pathname } = request.nextUrl;
 
   const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
@@ -28,7 +29,7 @@ export function middleware(request: NextRequest) {
     const exp = decodeExp(token);
     if (exp !== null && Date.now() / 1000 > exp) {
       const response = NextResponse.redirect(new URL('/login', request.url));
-      response.cookies.set('auth_token', '', { maxAge: 0, path: '/' });
+      response.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' });
       return response;
     }
   }

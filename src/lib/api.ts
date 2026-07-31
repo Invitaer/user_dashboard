@@ -1,4 +1,4 @@
-import { getToken, logout } from './auth';
+import { logout } from './auth';
 import type {
   AuthResponse,
   CreateGuestDto,
@@ -13,20 +13,38 @@ import type {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
+interface RequestOptions extends RequestInit {
+  /**
+   * Whether a 401 means "the session expired" (default) or simply "not signed
+   * in". Probes that RUN on unauthenticated routes must opt out: ending the
+   * session there redirects to /login, which remounts the caller, which probes
+   * again — an infinite reload loop.
+   */
+  endSessionOn401?: boolean;
+}
+
+async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  // Destructured so it never reaches fetch as a bogus init field.
+  const { endSessionOn401 = true, ...init } = options;
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers ?? {}),
+    ...(init.headers ?? {}),
   };
 
-  const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  // The session is an httpOnly cookie, so JS can no longer read the JWT to
+  // build an Authorization header — the browser attaches it instead, and only
+  // when `credentials` says so. This also requires the API to answer with an
+  // explicit CORS origin: a wildcard is invalid alongside credentials.
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
 
   if (!res.ok) {
     if (res.status === 401) {
-      logout();
+      if (endSessionOn401) logout();
       return undefined as T;
     }
 
@@ -53,7 +71,7 @@ export function initiateOAuth(provider: 'google' | 'facebook'): void {
 
 export const authApi = {
   login: (email: string, password: string) =>
-    request<AuthResponse>('/auth/login', {
+    request<AuthResponse>('/auth/user/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
@@ -63,6 +81,31 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password, name }),
     }),
+
+  /**
+   * Escape hatch for a confirmation link that expired or never arrived. Runs
+   * on /login with no session by definition, so it opts out of the expiry path
+   * for the same reason `me()` does.
+   *
+   * The API answers a constant 202 whether or not the address exists — there
+   * is nothing here to branch on, and the UI must not invent a difference.
+   */
+  resendVerification: (email: string) =>
+    request<{ message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+      endSessionOn401: false,
+    }),
+
+  /**
+   * Identity of the current session — the client can no longer decode the JWT.
+   * Resolves undefined when nobody is signed in; a 401 here is an ANSWER, not
+   * an expiry, because this runs on /login too.
+   */
+  me: () => request<User>('/auth/user/me', { endSessionOn401: false }),
+
+  /** Clearing an httpOnly cookie is only possible server-side. */
+  logout: () => request<{ success: boolean }>('/auth/user/logout', { method: 'POST' }),
 };
 
 export const eventsApi = {

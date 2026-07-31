@@ -28,8 +28,11 @@ export interface User {
   name: string;
 }
 
+/**
+ * No token here on purpose: it never leaves the httpOnly cookie, so nothing in
+ * this app — or in an XSS running inside it — can read the credential.
+ */
 export interface AuthResponse {
-  access_token: string;
   user: User;
 }
 
