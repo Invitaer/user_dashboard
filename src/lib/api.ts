@@ -5,6 +5,7 @@ import type {
   Event,
   EventStats,
   Guest,
+  Invitation,
   NotificationResult,
   PaginatedResult,
   UpdateGuestDto,
@@ -119,6 +120,17 @@ export const eventsApi = {
     request<Event>(`/user/events/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
+    }),
+};
+
+export const invitationApi = {
+  // 404 until the invitation content is published for the event.
+  get: (eventId: string) => request<Invitation>(`/user/events/${eventId}/invitation`),
+
+  save: (eventId: string, invitation: Invitation) =>
+    request<Invitation>(`/user/events/${eventId}/invitation`, {
+      method: 'PUT',
+      body: JSON.stringify(invitation),
     }),
 };
 
