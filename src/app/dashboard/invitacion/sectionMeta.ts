@@ -17,6 +17,7 @@ const SECTION_LABELS: Record<string, string> = {
   giftregistry: 'Mesa de regalos',
   gifts: 'Mesa de regalos',
   accommodation: 'Hospedaje',
+  transportation: 'Transporte',
   faq: 'Preguntas frecuentes',
   socialwall: 'Redes sociales',
   rsvp: 'Confirmación de asistencia',
