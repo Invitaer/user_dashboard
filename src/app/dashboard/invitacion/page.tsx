@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelectedEvent } from '@/contexts/SelectedEventContext';
 import { invitationApi } from '@/lib/api';
@@ -8,6 +8,8 @@ import { buildPreviewUrl } from '@/lib/invitation';
 import { queryKeys } from '@/lib/liveQuery';
 import type { Invitation } from '@/types';
 import InvitationEditor from './InvitationEditor';
+
+const SAVED_MESSAGE_MS = 3000;
 
 export default function InvitacionPage() {
   const queryClient = useQueryClient();
@@ -30,11 +32,31 @@ export default function InvitacionPage() {
     refetchOnWindowFocus: false,
   });
 
+  // Loaded up front so the editor can tell whether the draft already is the
+  // original design. Never polled: it only appears with the first save.
+  const { data: original } = useQuery({
+    queryKey: queryKeys.invitationOriginal(eventId),
+    queryFn: () => invitationApi.getOriginal(eventId),
+    enabled: !!event,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  // Held here, not in the editor: the editor remounts with the refetched copy
+  // right after a save, which would drop its own state.
+  const [savedVisible, setSavedVisible] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(savedTimer.current ?? undefined), []);
+
   const save = useMutation({
     mutationFn: (draft: Invitation) => invitationApi.save(eventId, draft),
+    onMutate: () => setSavedVisible(false),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.invitation(eventId) });
       setPreviewVersion((v) => v + 1);
+      setSavedVisible(true);
+      clearTimeout(savedTimer.current ?? undefined);
+      savedTimer.current = setTimeout(() => setSavedVisible(false), SAVED_MESSAGE_MS);
     },
   });
 
@@ -78,9 +100,10 @@ export default function InvitacionPage() {
               key={`${eventId}-${dataUpdatedAt}`}
               invitation={invitation}
               saving={save.isPending}
-              saved={save.isSuccess}
+              saved={savedVisible}
               saveError={save.error ? save.error.message : null}
               onSave={(draft) => save.mutate(draft)}
+              original={original ?? null}
             />
           )}
         </div>

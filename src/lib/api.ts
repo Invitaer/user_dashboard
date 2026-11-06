@@ -127,6 +127,10 @@ export const invitationApi = {
   // 404 until the invitation content is published for the event.
   get: (eventId: string) => request<Invitation>(`/user/events/${eventId}/invitation`),
 
+  // The invitation as first stored for the event; 404 when it never had one.
+  getOriginal: (eventId: string) =>
+    request<Invitation>(`/user/events/${eventId}/invitation/original`),
+
   save: (eventId: string, invitation: Invitation) =>
     request<Invitation>(`/user/events/${eventId}/invitation`, {
       method: 'PUT',
