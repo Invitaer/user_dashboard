@@ -9,9 +9,11 @@ describe('buildInvitationUrl', () => {
 });
 
 describe('buildPreviewUrl', () => {
-  it('builds the guest-less public page of the slug', () => {
-    expect(buildPreviewUrl('xv-anos-areli-guzman-17-10-2029')).toBe(
-      'http://localhost:8095/xv-anos-areli-guzman-17-10-2029',
-    );
+  it('builds the public page of the slug with a sample guest name, never a real guest id', () => {
+    const url = new URL(buildPreviewUrl('xv-anos-areli-guzman-17-10-2029'));
+
+    expect(url.origin + url.pathname).toBe('http://localhost:8095/xv-anos-areli-guzman-17-10-2029');
+    expect(url.searchParams.get('preview_guest')).toBe('Fam. Lopez Garza');
+    expect(url.searchParams.has('uuid_guess')).toBe(false);
   });
 });

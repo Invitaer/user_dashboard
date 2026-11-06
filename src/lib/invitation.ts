@@ -13,7 +13,15 @@ export function buildInvitationUrl(slug: string, guestId: string): string {
   return `${invitationBaseUrl()}/${slug}?uuid_guess=${guestId}`;
 }
 
-/** The public page of the slug without a guest — what the editor previews. */
+/** Shown in the editor preview so the member sees how a guest name reads. */
+export const PREVIEW_GUEST_NAME = 'Fam. Lopez Garza';
+
+/**
+ * The public page of the slug for a sample guest — what the editor previews.
+ * `preview_guest` carries only a display name, no guest id, so the preview
+ * can never confirm attendance on behalf of a real guest.
+ */
 export function buildPreviewUrl(slug: string): string {
-  return `${invitationBaseUrl()}/${slug}`;
+  const params = new URLSearchParams({ preview_guest: PREVIEW_GUEST_NAME });
+  return `${invitationBaseUrl()}/${slug}?${params}`;
 }
