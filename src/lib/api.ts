@@ -1,4 +1,5 @@
 import { logout } from './auth';
+import { apiBaseUrl } from './apiUrl';
 import type {
   AuthResponse,
   CreateGuestDto,
@@ -11,8 +12,6 @@ import type {
   UpdateGuestDto,
   User,
 } from '@/types';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 interface RequestOptions extends RequestInit {
   /**
@@ -37,7 +36,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   // build an Authorization header — the browser attaches it instead, and only
   // when `credentials` says so. This also requires the API to answer with an
   // explicit CORS origin: a wildcard is invalid alongside credentials.
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  const res = await fetch(`${apiBaseUrl()}${endpoint}`, {
     ...init,
     headers,
     credentials: 'include',
@@ -67,7 +66,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
 // Redirects to /auth/${provider}/user — the user_dashboard OAuth flow (not /auth/${provider})
 export function initiateOAuth(provider: 'google' | 'facebook'): void {
-  window.location.href = `${API_URL}/auth/${provider}/user`;
+  window.location.href = `${apiBaseUrl()}/auth/${provider}/user`;
 }
 
 export const authApi = {

@@ -1,9 +1,8 @@
 import type { User } from '@/types';
+import { apiBaseUrl } from './apiUrl';
 
 const USER_KEY = 'auth_user';
 const LOGIN_PATH = '/login';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 /**
  * The session lives in an httpOnly cookie issued by the API, named after THIS
@@ -44,7 +43,7 @@ export function clearUser(): void {
  */
 export async function logout(): Promise<void> {
   try {
-    await fetch(`${API_URL}/auth/user/logout`, {
+    await fetch(`${apiBaseUrl()}/auth/user/logout`, {
       method: 'POST',
       credentials: 'include',
     });

@@ -2,10 +2,9 @@
 
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { apiBaseUrl } from '@/lib/apiUrl';
 import { queryKeys } from '@/lib/liveQuery';
 import type { Guest, PaginatedResult, RsvpStatus } from '@/types';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 /** Shape pushed by the API on the `guest-rsvp` channel. */
 interface GuestRsvpFrame {
@@ -48,7 +47,7 @@ export function useGuestRsvpStream(eventId: string | null): void {
     if (typeof EventSource === 'undefined') return;
 
     const source = new EventSource(
-      `${API_URL}/user/events/${eventId}/guests/stream`,
+      `${apiBaseUrl()}/user/events/${eventId}/guests/stream`,
       { withCredentials: true },
     );
 
