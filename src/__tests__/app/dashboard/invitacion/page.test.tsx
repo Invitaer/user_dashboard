@@ -7,6 +7,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import InvitacionPage from '@/app/dashboard/invitacion/page';
+import { SelectedEventProvider, useSelectedEvent } from '@/contexts/SelectedEventContext';
 import type { Event, Invitation } from '@/types';
 
 jest.mock('@/lib/api', () => ({
@@ -57,11 +58,23 @@ function invitationFor(event: Event): Invitation {
   };
 }
 
+function CheckoutXv() {
+  const { selectEvent } = useSelectedEvent();
+  return (
+    <button type="button" onClick={() => selectEvent(xv.id)}>
+      checkout xv
+    </button>
+  );
+}
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <InvitacionPage />
+      <SelectedEventProvider>
+        <CheckoutXv />
+        <InvitacionPage />
+      </SelectedEventProvider>
     </QueryClientProvider>,
   );
 }
@@ -143,12 +156,12 @@ describe('InvitacionPage', () => {
     expect(screen.getByLabelText('celebrantNames')).toHaveAttribute('readonly');
   });
 
-  it('switches to another of the member events', async () => {
+  it('follows the event checked out in "Mis Eventos"', async () => {
     const user = userEvent.setup();
     renderPage();
 
     await screen.findAllByRole('checkbox', { name: /^Mostrar sección/ });
-    await user.selectOptions(screen.getByLabelText('Evento'), xv.id);
+    await user.click(screen.getByRole('button', { name: 'checkout xv' }));
 
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith(xv.id));
     await waitFor(() =>

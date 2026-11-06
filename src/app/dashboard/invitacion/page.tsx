@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { eventsApi, invitationApi } from '@/lib/api';
+import { useSelectedEvent } from '@/contexts/SelectedEventContext';
+import { invitationApi } from '@/lib/api';
 import { buildPreviewUrl } from '@/lib/invitation';
 import { queryKeys } from '@/lib/liveQuery';
 import type { Invitation } from '@/types';
@@ -10,16 +11,10 @@ import InvitationEditor from './InvitationEditor';
 
 export default function InvitacionPage() {
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   // Bumped after each save: remounting the iframe reloads the public page.
   const [previewVersion, setPreviewVersion] = useState(0);
 
-  const { data: events, isPending: eventsPending } = useQuery({
-    queryKey: queryKeys.events,
-    queryFn: () => eventsApi.findAll(),
-  });
-
-  const event = events?.find((e) => e.id === selectedId) ?? events?.[0] ?? null;
+  const { event, isPending: eventsPending } = useSelectedEvent();
   const eventId = event?.id ?? '';
 
   const {
@@ -55,25 +50,11 @@ export default function InvitacionPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Invitación</h1>
-        <label className="text-xs font-medium text-gray-600">
-          Evento
-          <select
-            className="mt-1 block rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            value={event.id}
-            onChange={(e) => {
-              setSelectedId(e.target.value);
-              save.reset();
-            }}
-          >
-            {events!.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name} — {e.slug}
-              </option>
-            ))}
-          </select>
-        </label>
+        <p className="mt-1 text-sm text-gray-500">
+          {event.name} — <span className="font-mono">{event.slug}</span>
+        </p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">

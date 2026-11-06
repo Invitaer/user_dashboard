@@ -4,6 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSelectedEvent } from '@/contexts/SelectedEventContext';
+import EventSwitcher from '@/components/EventSwitcher';
 import SignOutConfirmDialog from '@/components/SignOutConfirmDialog';
 
 interface NavItem {
@@ -27,6 +29,7 @@ interface Props {
 export default function Sidebar({ isOpen = true, onClose }: Props) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { events, event, selectEvent } = useSelectedEvent();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   // Dismiss the drawer after navigating on mobile only; on desktop the sidebar
@@ -64,6 +67,17 @@ export default function Sidebar({ isOpen = true, onClose }: Props) {
           </svg>
         </button>
       </div>
+
+      {events && events.length > 0 && (
+        <>
+          <EventSwitcher
+            events={events}
+            selectedId={event?.id ?? null}
+            onSelect={selectEvent}
+          />
+          <hr className="my-4 border-gray-200" />
+        </>
+      )}
 
       <nav className="flex flex-col gap-1">
         {NAV_ITEMS.map(({ label, href }) => {
