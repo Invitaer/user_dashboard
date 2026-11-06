@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { previewSectionAnchor } from '@/lib/invitation';
 import type { Invitation, InvitationSection } from '@/types';
 import ResetConfirmDialog from './ResetConfirmDialog';
 import SectionDataFields from './SectionDataFields';
@@ -14,6 +15,10 @@ interface Props {
   onSave: (invitation: Invitation) => void;
   /** The invitation as first stored for the event; null while loading or when it has none. */
   original: Invitation | null;
+  /** Scrolls the preview to the section rendered under `anchor`. */
+  onViewSection: (anchor: string) => void;
+  /** Receives every draft, the initial saved one included, for the live preview. */
+  onDraftChange: (draft: Invitation) => void;
 }
 
 const inputClass =
@@ -58,9 +63,12 @@ export default function InvitationEditor({
   saved,
   onSave,
   original,
+  onViewSection,
+  onDraftChange,
 }: Props) {
   const savedDraft = useMemo(() => toDraft(invitation), [invitation]);
   const [draft, setDraft] = useState<Invitation>(savedDraft);
+  useEffect(() => onDraftChange(draft), [draft, onDraftChange]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const isDirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
 
@@ -142,9 +150,11 @@ export default function InvitationEditor({
 
   // Stable per section rather than per position, so an open editor follows
   // its section when the list is reordered.
+  const sectionOccurrences = draft.sections.map(
+    (section, index) => draft.sections.slice(0, index).filter((s) => s.type === section.type).length,
+  );
   const sectionKeys = draft.sections.map(
-    (section, index) =>
-      `${section.type}-${draft.sections.slice(0, index).filter((s) => s.type === section.type).length}`,
+    (section, index) => `${section.type}-${sectionOccurrences[index]}`,
   );
 
   return (
@@ -203,11 +213,23 @@ export default function InvitationEditor({
                       onChange={(e) => updateSection(index, { enabled: e.target.checked })}
                       className="h-4 w-4 accent-rose-500"
                     />
-                    <span
-                      className={`flex-1 text-sm ${section.enabled ? 'text-gray-900' : 'text-gray-400 line-through'}`}
-                    >
-                      {label}
-                    </span>
+                    <div className="flex flex-1 items-baseline gap-2">
+                      <span
+                        className={`text-sm ${section.enabled ? 'text-gray-900' : 'text-gray-400 line-through'}`}
+                      >
+                        {label}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Ver ${label} en la vista previa`}
+                        title={section.enabled ? undefined : 'Sección oculta en la vista previa'}
+                        disabled={!section.enabled}
+                        onClick={() => onViewSection(previewSectionAnchor(section.type, sectionOccurrences[index]))}
+                        className="text-xs text-rose-600 underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-gray-300 disabled:no-underline"
+                      >
+                        Ver
+                      </button>
+                    </div>
                     <button
                       type="button"
                       aria-label={`Subir ${label}`}

@@ -107,6 +107,35 @@ describe('InvitacionPage', () => {
     );
   });
 
+  it('shows a section in the preview from its "Ver" link', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const view = await screen.findByRole('button', { name: 'Ver Galería en la vista previa' });
+    expect(view).toHaveTextContent('Ver');
+    const preview = screen.getByTitle('Vista previa de la invitación') as HTMLIFrameElement;
+    const postMessage = jest.spyOn(preview.contentWindow!, 'postMessage').mockImplementation(() => {});
+    preview.scrollIntoView = jest.fn();
+
+    await user.click(view);
+
+    expect(preview.scrollIntoView).toHaveBeenCalled();
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'invitae:show-section', anchor: 'section-gallery-0' },
+      expect.any(String),
+    );
+  });
+
+  it('disables "Ver" for a hidden section, which the preview does not render', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Mostrar sección Galería' }));
+
+    expect(screen.getByRole('button', { name: 'Ver Galería en la vista previa' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ver Portada en la vista previa' })).toBeEnabled();
+  });
+
   it('saves a hidden section as disabled without dropping it', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -136,6 +165,49 @@ describe('InvitacionPage', () => {
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     const hero = mockSave.mock.calls[0][1].sections.find((s) => s.type === 'hero');
     expect(hero?.data.subtitle).toBe('Nos vamos a casar');
+  });
+
+  it('previews unsaved edits as they are made', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Editar contenido de Portada' }));
+    const preview = screen.getByTitle('Vista previa de la invitación') as HTMLIFrameElement;
+    const postMessage = jest.spyOn(preview.contentWindow!, 'postMessage').mockImplementation(() => {});
+    const subtitle = screen.getByLabelText('Subtítulo');
+    await user.clear(subtitle);
+    await user.type(subtitle, 'Nos vamos a casar');
+
+    const [message] = postMessage.mock.calls.at(-1)!;
+    expect(message).toEqual({ type: 'invitae:preview-draft', invitation: expect.any(Object) });
+    const hero = (message as { invitation: Invitation }).invitation.sections.find((s) => s.type === 'hero');
+    expect(hero?.data.subtitle).toBe('Nos vamos a casar');
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('sends the current draft once the preview reports it loaded', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Mostrar sección Galería' }));
+    const preview = screen.getByTitle('Vista previa de la invitación') as HTMLIFrameElement;
+    const postMessage = jest.spyOn(preview.contentWindow!, 'postMessage').mockImplementation(() => {});
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', { data: { type: 'invitae:preview-ready' }, source: preview.contentWindow }),
+      );
+    });
+
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: 'invitae:preview-draft',
+        invitation: expect.objectContaining({
+          sections: expect.arrayContaining([expect.objectContaining({ type: 'gallery', enabled: false })]),
+        }),
+      },
+      expect.any(String),
+    );
   });
 
   it('moves a section up and renumbers the order', async () => {
