@@ -14,7 +14,7 @@ describe('SignOutConfirmDialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('heading', { name: 'Cerrar sesión' })).toBeInTheDocument();
-    expect(screen.getByText(/¿Seguro que querés cerrar sesión\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/¿Seguro que quieres cerrar sesión\?/i)).toBeInTheDocument();
   });
 
   it('calls onConfirm when the confirm button is clicked', async () => {

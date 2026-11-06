@@ -17,7 +17,7 @@ export default function SignOutConfirmDialog({ onConfirm, onCancel }: Props) {
         <h3 id="sign-out-dialog-title" className="text-lg font-semibold text-gray-900">
           Cerrar sesión
         </h3>
-        <p className="mt-2 text-sm text-gray-600">¿Seguro que querés cerrar sesión?</p>
+        <p className="mt-2 text-sm text-gray-600">¿Seguro que quieres cerrar sesión?</p>
         <div className="mt-5 flex justify-end gap-3">
           <button
             type="button"
