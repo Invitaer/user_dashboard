@@ -1,13 +1,15 @@
-const DEFAULT_INVITATION_BASE_URL = 'http://localhost:8095';
+import { type HostLocation, sameHostUrl } from './apiUrl';
 
-function invitationBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_INVITATION_URL ?? DEFAULT_INVITATION_BASE_URL;
+const INVITATION_PORT = 8095;
+
+/** NEXT_PUBLIC_INVITATION_URL, else the templates app port on the current host. */
+function invitationBaseUrl(location?: HostLocation): string {
+  return process.env.NEXT_PUBLIC_INVITATION_URL || sameHostUrl(INVITATION_PORT, location);
 }
 
 /**
  * Builds a guest's personalized public invitation URL:
  *   {base}/{slug}?uuid_guess={guestId}
- * Base comes from NEXT_PUBLIC_INVITATION_URL (the templates app, port 8095).
  */
 export function buildInvitationUrl(slug: string, guestId: string): string {
   return `${invitationBaseUrl()}/${slug}?uuid_guess=${guestId}`;
@@ -21,9 +23,9 @@ export const PREVIEW_GUEST_NAME = 'Fam. Lopez Garza';
  * `preview_guest` carries only a display name, no guest id, so the preview
  * can never confirm attendance on behalf of a real guest.
  */
-export function buildPreviewUrl(slug: string): string {
+export function buildPreviewUrl(slug: string, location?: HostLocation): string {
   const params = new URLSearchParams({ preview_guest: PREVIEW_GUEST_NAME });
-  return `${invitationBaseUrl()}/${slug}?${params}`;
+  return `${invitationBaseUrl(location)}/${slug}?${params}`;
 }
 
 /**

@@ -16,4 +16,24 @@ describe('buildPreviewUrl', () => {
     expect(url.searchParams.get('preview_guest')).toBe('Fam. Lopez Garza');
     expect(url.searchParams.has('uuid_guess')).toBe(false);
   });
+
+  it('targets the invitation site on the host the dashboard was opened from', () => {
+    const url = new URL(
+      buildPreviewUrl('xv-anos-areli-guzman-17-10-2029', { protocol: 'http:', hostname: '192.168.68.73' }),
+    );
+
+    expect(url.origin).toBe('http://192.168.68.73:8095');
+  });
+
+  it('uses NEXT_PUBLIC_INVITATION_URL when it is set', () => {
+    process.env.NEXT_PUBLIC_INVITATION_URL = 'https://invitae.com';
+    try {
+      const url = new URL(
+        buildPreviewUrl('xv-anos-areli-guzman-17-10-2029', { protocol: 'http:', hostname: '192.168.68.73' }),
+      );
+      expect(url.origin).toBe('https://invitae.com');
+    } finally {
+      delete process.env.NEXT_PUBLIC_INVITATION_URL;
+    }
+  });
 });
