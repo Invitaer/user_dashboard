@@ -38,7 +38,9 @@ export default function DashboardPage() {
     );
   }
 
-  const formattedDate = new Date(event.date).toLocaleDateString('es-AR', {
+  // `event.date` carries the stored wall clock in its UTC components.
+  const formattedDate = new Date(event.date).toLocaleDateString('es-MX', {
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
