@@ -124,7 +124,7 @@ describe('InvitacionPage', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Editar contenido de Portada' }));
-    const subtitle = screen.getByLabelText('subtitle');
+    const subtitle = screen.getByLabelText('Subtítulo');
     await user.clear(subtitle);
     await user.type(subtitle, 'Nos vamos a casar');
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
@@ -153,7 +153,7 @@ describe('InvitacionPage', () => {
     renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Editar contenido de Portada' }));
-    expect(screen.getByLabelText('celebrantNames')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Nombres de los festejados')).toHaveAttribute('readonly');
   });
 
   it('follows the event checked out in "Mis Eventos"', async () => {
