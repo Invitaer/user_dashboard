@@ -88,9 +88,9 @@ describe('login page — unconfirmed account on sign in', () => {
     mockLogin.mockRejectedValueOnce(forbidden('Confirma tu correo antes de iniciar sesion.'));
 
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText(/email/i), 'ana@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'secret');
-    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'ana@example.com');
+    await userEvent.type(screen.getByLabelText(/contraseña/i), 'secret');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
     expect(await screen.findByText(/te falta un paso/i)).toBeInTheDocument();
     expect(resendButton()).toBeInTheDocument();
@@ -103,12 +103,53 @@ describe('login page — unconfirmed account on sign in', () => {
     mockLogin.mockRejectedValueOnce(unauthorized('Invalid credentials'));
 
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText(/email/i), 'ana@example.com');
-    await userEvent.type(screen.getByLabelText(/password/i), 'wrong');
-    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'ana@example.com');
+    await userEvent.type(screen.getByLabelText(/contraseña/i), 'wrong');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid credentials/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos.');
     expect(resendButton()).not.toBeInTheDocument();
+  });
+});
+
+describe('login page — Spanish copy', () => {
+  const signIn = async () => {
+    render(<LoginPage />);
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'ana@example.com');
+    await userEvent.type(screen.getByLabelText(/contraseña/i), 'secret');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
+  };
+
+  it('renders every label and button in Spanish', () => {
+    render(<LoginPage />);
+
+    expect(screen.getByText('Inicia sesión para administrar tu evento')).toBeInTheDocument();
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('placeholder', 'tu@correo.com');
+    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(screen.getByText('O continúa con')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con Facebook' })).toBeInTheDocument();
+  });
+
+  it('tells a social-login account to use Google or Facebook', async () => {
+    mockLogin.mockRejectedValueOnce(unauthorized('Use social login'));
+
+    await signIn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Esta cuenta inicia sesión con Google o Facebook. Usa uno de esos botones.',
+    );
+  });
+
+  it('replaces a network failure with a Spanish connection message', async () => {
+    mockLogin.mockRejectedValueOnce(new TypeError('NetworkError when attempting to fetch resource.'));
+
+    await signIn();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.',
+    );
   });
 });
 
@@ -119,7 +160,7 @@ describe('login page — resending the confirmation email', () => {
 
   it('sends to the address typed in the form and answers without confirming it exists', async () => {
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText(/email/i), 'ana@example.com');
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'ana@example.com');
     await userEvent.click(resendButton()!);
 
     await waitFor(() => expect(mockResend).toHaveBeenCalledWith('ana@example.com'));
@@ -137,7 +178,7 @@ describe('login page — resending the confirmation email', () => {
 
   it('re-arms itself when the address is edited, so a typo can be retried', async () => {
     render(<LoginPage />);
-    const email = screen.getByLabelText(/email/i);
+    const email = screen.getByLabelText(/correo electrónico/i);
 
     await userEvent.type(email, 'ana@example.com');
     await userEvent.click(resendButton()!);
@@ -152,7 +193,7 @@ describe('login page — resending the confirmation email', () => {
     mockResend.mockRejectedValueOnce(new Error('Network down'));
 
     render(<LoginPage />);
-    await userEvent.type(screen.getByLabelText(/email/i), 'ana@example.com');
+    await userEvent.type(screen.getByLabelText(/correo electrónico/i), 'ana@example.com');
     await userEvent.click(resendButton()!);
 
     expect(await screen.findByText(/no pudimos enviar/i)).toBeInTheDocument();

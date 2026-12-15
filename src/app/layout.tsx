@@ -8,12 +8,12 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'Invitae',
-  description: 'Manage your event and guests',
+  description: 'Administra tu evento y a tus invitados',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="es">
       <body className={inter.className}>
         <Providers>
           <AuthProvider>{children}</AuthProvider>

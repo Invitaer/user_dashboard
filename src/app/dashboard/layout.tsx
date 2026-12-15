@@ -2,8 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
+import { SelectedEventProvider, useSelectedEvent } from '@/contexts/SelectedEventContext';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <SelectedEventProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </SelectedEventProvider>
+  );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
   // Hidden by default so mobile starts closed; a mount effect opens it on
   // desktop widths, where a persistent sidebar is expected.
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,8 +59,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <span className="text-base font-bold text-rose-600 md:hidden">Invitae</span>
         </header>
 
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <EventScopedMain>{children}</EventScopedMain>
       </div>
     </div>
+  );
+}
+
+// Keyed by the checked-out event so page-local state (guest page, selected
+// guests, the invitation draft) never carries over to another event.
+function EventScopedMain({ children }: { children: React.ReactNode }) {
+  const { selectedId } = useSelectedEvent();
+
+  return (
+    <main key={selectedId ?? 'default'} className="flex-1 overflow-y-auto">
+      {children}
+    </main>
   );
 }

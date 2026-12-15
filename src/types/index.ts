@@ -121,3 +121,20 @@ export interface NotificationResult {
   notifiedCount: number;
   recipients: { id: string; name: string; phone: string }[];
 }
+
+// Invitation content contract (see documentacion/templates-genericos.md). The
+// API rejects unknown keys everywhere except inside a section's `data`.
+export interface InvitationSection {
+  type: string;
+  enabled: boolean;
+  order: number;
+  data: Record<string, unknown>;
+}
+
+export interface Invitation {
+  metadata: { slug: string; eventType: string; language: string };
+  theme: { bgBase: string; bgCard: string; accent: string; text: string };
+  assets: { heroImage?: string | null; music?: string | null };
+  settings: { whatsappNumber: string; mapsUrl: string; musicAutoplay: boolean };
+  sections: InvitationSection[];
+}

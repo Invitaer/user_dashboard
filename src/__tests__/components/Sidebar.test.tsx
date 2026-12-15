@@ -3,7 +3,7 @@
  * Scenario: Active nav item is highlighted based on current pathname
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Sidebar from '@/components/Sidebar';
 
@@ -20,11 +20,101 @@ jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, logout }),
 }));
 
+// Mock the event checkout
+const selectEvent = jest.fn();
+const wedding = { id: 'event-wedding', name: 'Susan Y Nacho', slug: 'boda-susan-y-nacho' };
+const xv = { id: 'event-xv', name: 'Areli Guzman', slug: 'xv-anos-areli-guzman' };
+let mockEvents: { id: string; name: string; slug: string }[] = [wedding, xv];
+jest.mock('@/contexts/SelectedEventContext', () => ({
+  useSelectedEvent: () => ({
+    events: mockEvents,
+    event: mockEvents[0] ?? null,
+    selectEvent,
+  }),
+}));
+
 describe('Sidebar', () => {
   beforeEach(() => {
     logout.mockClear();
+    selectEvent.mockClear();
     mockUser = { name: 'Jane Doe', email: 'jane@x.com' };
+    mockEvents = [wedding, xv];
     mockUsePathname.mockReturnValue('/dashboard');
+    // jsdom has no matchMedia; a desktop viewport keeps the drawer open.
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false });
+  });
+
+  it('shows the slug of the checked-out event in the closed "Mis Eventos" select', () => {
+    render(<Sidebar />);
+
+    const trigger = screen.getByRole('button', { name: 'Mis Eventos' });
+    expect(trigger).toHaveTextContent('boda-susan-y-nacho');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('lists every event with its title and slug when opened', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar />);
+
+    await user.click(screen.getByRole('button', { name: 'Mis Eventos' }));
+
+    const options = within(screen.getByRole('listbox', { name: 'Mis Eventos' })).getAllByRole(
+      'option',
+    );
+    expect(options.map((o) => o.textContent)).toEqual([
+      'Susan Y Nachoboda-susan-y-nacho',
+      'Areli Guzmanxv-anos-areli-guzman',
+    ]);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options[1]).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('checks out the chosen event and closes the list', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar />);
+
+    await user.click(screen.getByRole('button', { name: 'Mis Eventos' }));
+    await user.click(screen.getByRole('option', { name: /Areli Guzman/ }));
+
+    expect(selectEvent).toHaveBeenCalledWith('event-xv');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('closes the list on Escape without changing the event', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar />);
+
+    await user.click(screen.getByRole('button', { name: 'Mis Eventos' }));
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(selectEvent).not.toHaveBeenCalled();
+  });
+
+  it('closes the list when clicking outside of it', async () => {
+    const user = userEvent.setup();
+    render(<Sidebar />);
+
+    await user.click(screen.getByRole('button', { name: 'Mis Eventos' }));
+    await user.click(screen.getByText('Invitae'));
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('hides "Mis Eventos" when the user has no events', () => {
+    mockEvents = [];
+    render(<Sidebar />);
+
+    expect(screen.queryByRole('button', { name: 'Mis Eventos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('separates "Mis Eventos" from the menu with a single divider', () => {
+    render(<Sidebar />);
+
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    expect(screen.getByRole('navigation').querySelector('hr')).toBeNull();
   });
 
   it('renders all three nav items', () => {

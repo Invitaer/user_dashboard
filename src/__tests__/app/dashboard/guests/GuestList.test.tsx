@@ -310,7 +310,7 @@ describe('GuestList — invitation link button', () => {
 
     const input = screen.getByLabelText(/url de la invitaci/i) as HTMLInputElement;
     expect(input.value).toBe(
-      'http://localhost:3030/boda-susan-y-nacho-24-10-2027?guest=guest-42',
+      'http://localhost:8095/boda-susan-y-nacho-24-10-2027?uuid_guess=guest-42',
     );
   });
 });

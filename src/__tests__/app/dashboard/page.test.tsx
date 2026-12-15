@@ -77,6 +77,9 @@ describe('DashboardPage', () => {
       expect(screen.getByText('Mi Boda')).toBeInTheDocument();
     });
     expect(screen.getByText('mi-boda')).toBeInTheDocument();
+    // The API sends the stored wall clock as UTC; a local-time render would show
+    // the 14th in any zone behind UTC.
+    expect(screen.getByText('15 de diciembre de 2026')).toBeInTheDocument();
   });
 
   it('renders all 5 stat cards with correct values', async () => {

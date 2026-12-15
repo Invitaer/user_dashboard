@@ -38,4 +38,8 @@ export const queryKeys = {
     ['guests', eventId, params] as const,
 
   eventStats: (eventId: string) => ['event-stats', eventId] as const,
+
+  invitation: (eventId: string) => ['invitation', eventId] as const,
+
+  invitationOriginal: (eventId: string) => ['invitation', eventId, 'original'] as const,
 };

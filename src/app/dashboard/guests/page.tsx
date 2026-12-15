@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { eventsApi, guestsApi } from '@/lib/api';
+import { guestsApi } from '@/lib/api';
+import { useSelectedEvent } from '@/contexts/SelectedEventContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useGuestRsvpStream } from '@/hooks/useGuestRsvpStream';
 import { LIVE_REFETCH_INTERVAL_MS, queryKeys } from '@/lib/liveQuery';
@@ -40,18 +41,7 @@ export default function GuestsPage() {
   const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
 
-  // Shares the ['events'] cache entry with /dashboard, so moving between the
-  // two routes doesn't re-fetch the event twice.
-  const {
-    data: events,
-    isPending: eventsPending,
-    error: eventsError,
-  } = useQuery({
-    queryKey: queryKeys.events,
-    queryFn: () => eventsApi.findAll(),
-  });
-
-  const event = events?.[0] ?? null;
+  const { event, isPending: eventsPending, error: eventsError } = useSelectedEvent();
   const eventId = event?.id ?? null;
   const eventSlug = event?.slug ?? null;
 

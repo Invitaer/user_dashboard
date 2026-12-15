@@ -2,19 +2,13 @@
 
 import StatCard from '@/components/StatCard';
 import { eventsApi } from '@/lib/api';
+import { useSelectedEvent } from '@/contexts/SelectedEventContext';
 import { LIVE_REFETCH_INTERVAL_MS, queryKeys } from '@/lib/liveQuery';
 import { useGuestRsvpStream } from '@/hooks/useGuestRsvpStream';
 import { useQuery } from '@tanstack/react-query';
 
 export default function DashboardPage() {
-  // Not polled: the event itself only changes from this app, so window focus
-  // (configured globally) is enough to pick up an edit made elsewhere.
-  const { data: events, isPending: eventsLoading } = useQuery({
-    queryKey: queryKeys.events,
-    queryFn: () => eventsApi.findAll(),
-  });
-
-  const event = events?.[0] ?? null;
+  const { event, isPending: eventsLoading } = useSelectedEvent();
 
   // RSVP counts move when a guest confirms from their own phone, which produces
   // no focus or navigation event here. The SSE stream below pushes those the
@@ -44,7 +38,9 @@ export default function DashboardPage() {
     );
   }
 
-  const formattedDate = new Date(event.date).toLocaleDateString('es-AR', {
+  // `event.date` carries the stored wall clock in its UTC components.
+  const formattedDate = new Date(event.date).toLocaleDateString('es-MX', {
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
