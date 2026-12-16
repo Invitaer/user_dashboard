@@ -444,7 +444,104 @@ describe('InvitacionPage', () => {
     expect(
       await screen.findByText('Esta invitación aún no tiene contenido publicado.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Crear mi invitación' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
+  });
+
+  describe('create-invitation wizard', () => {
+    const notFound = () => Object.assign(new Error('not found'), { status: 404 });
+
+    // Only the wedding, so an event selected by an earlier test cannot leak in.
+    beforeEach(() => mockFindAll.mockResolvedValue([wedding]));
+
+    it('walks the five steps and publishes the built invitation, then opens the editor', async () => {
+      let published: Invitation | null = null;
+      mockGet.mockImplementation(async () => {
+        if (!published) throw notFound();
+        return published;
+      });
+      mockSave.mockImplementation(async (_id, invitation) => {
+        published = invitation;
+        return invitation;
+      });
+      renderPage();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Crear mi invitación' }));
+      expect(screen.getByRole('heading', { name: 'Contacto' })).toBeInTheDocument();
+
+      // Step 1 requires a WhatsApp number.
+      await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/número de WhatsApp/);
+      await userEvent.type(screen.getByLabelText('WhatsApp para confirmaciones'), '+52 1 55 1234 5678');
+      await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+      // Step 2
+      expect(screen.getByRole('heading', { name: 'Ceremonia y recepción' })).toBeInTheDocument();
+      await userEvent.type(screen.getByLabelText('Lugar'), 'Parroquia San Juan');
+      await userEvent.type(screen.getByLabelText('Salón'), 'Hacienda El Roble');
+      await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+      // Step 3
+      expect(screen.getByRole('heading', { name: 'Secciones' })).toBeInTheDocument();
+      await userEvent.click(screen.getByLabelText('Galería'));
+      await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+      // Step 4
+      expect(screen.getByRole('heading', { name: 'Estilo' })).toBeInTheDocument();
+      await userEvent.click(screen.getByText('Verde salvia'));
+      await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+      // Step 5
+      expect(screen.getByRole('heading', { name: 'Revisar y publicar' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Publicar invitación' }));
+
+      await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+      const [eventId, sent] = mockSave.mock.calls[0];
+      expect(eventId).toBe(wedding.id);
+      expect(sent.metadata).toMatchObject({ slug: wedding.slug, eventType: 'wedding' });
+      expect(sent.settings.whatsappNumber).toBe('5215512345678');
+      expect(sent.theme.accent).toBe('#7d9471');
+      const data = (type: string) => sent.sections.find((x) => x.type === type);
+      expect(data('ceremony')?.data.place).toBe('Parroquia San Juan');
+      expect(data('reception')?.data.venue).toBe('Hacienda El Roble');
+      expect(data('rsvp')?.data.whatsappNumber).toBe('5215512345678');
+      expect(data('gallery')?.enabled).toBe(true);
+
+      // Published: the regular editor takes over.
+      expect(await screen.findByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
+    });
+
+    it('sends the draft to the preview before anything is published', async () => {
+      mockGet.mockRejectedValue(notFound());
+      renderPage();
+
+      const iframe = (await screen.findByTitle('Vista previa de la invitación')) as HTMLIFrameElement;
+      const postMessage = jest.fn();
+      Object.defineProperty(iframe, 'contentWindow', { value: { postMessage }, configurable: true });
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Crear mi invitación' }));
+
+      await waitFor(() =>
+        expect(postMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            invitation: expect.objectContaining({ metadata: expect.objectContaining({ slug: wedding.slug }) }),
+          }),
+          expect.any(String),
+        ),
+      );
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it('offers no wizard for an event type without a design', async () => {
+      mockFindAll.mockResolvedValue([{ ...wedding, eventType: 'birthday' }]);
+      mockGet.mockRejectedValue(notFound());
+      renderPage();
+
+      expect(
+        await screen.findByText(/este tipo de evento todavía no tiene un diseño disponible/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Crear mi invitación' })).not.toBeInTheDocument();
+    });
   });
 
   it('shows the save error instead of failing silently', async () => {

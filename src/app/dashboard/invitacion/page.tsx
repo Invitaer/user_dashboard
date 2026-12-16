@@ -13,6 +13,7 @@ import {
 import { queryKeys } from '@/lib/liveQuery';
 import type { Invitation } from '@/types';
 import InvitationEditor from './InvitationEditor';
+import InvitationWizard from './InvitationWizard';
 
 const SAVED_MESSAGE_MS = 3000;
 
@@ -91,6 +92,8 @@ export default function InvitacionPage() {
     onMutate: () => setSavedVisible(false),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.invitation(eventId) });
+      // The first save also becomes the original (wizard publish).
+      queryClient.invalidateQueries({ queryKey: queryKeys.invitationOriginal(eventId) });
       setSavedVisible(true);
       clearTimeout(savedTimer.current ?? undefined);
       savedTimer.current = setTimeout(() => setSavedVisible(false), SAVED_MESSAGE_MS);
@@ -127,9 +130,14 @@ export default function InvitacionPage() {
             <p className="text-gray-500">Cargando invitación...</p>
           )}
           {notPublished && (
-            <p className="rounded-2xl bg-white p-6 text-sm text-gray-600 shadow-sm ring-1 ring-gray-200">
-              Esta invitación aún no tiene contenido publicado.
-            </p>
+            <InvitationWizard
+              key={eventId}
+              event={event}
+              publishing={save.isPending}
+              publishError={save.error ? save.error.message : null}
+              onPublish={(draft) => save.mutate(draft)}
+              onDraftChange={previewDraft}
+            />
           )}
           {invitationError && !notPublished && (
             <p role="alert" className="text-sm text-red-600">

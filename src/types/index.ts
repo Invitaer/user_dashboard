@@ -42,6 +42,8 @@ export interface Event {
   slug: string;
   date: string;
   eventType: string;
+  // Invitation design for the event type; null when the type has none yet.
+  design?: string | null;
   location: string | null;
   userId: string;
   createdAt: string;
@@ -132,7 +134,7 @@ export interface InvitationSection {
 }
 
 export interface Invitation {
-  metadata: { slug: string; eventType: string; language: string };
+  metadata: { slug: string; eventType: string; design?: string; language: string };
   theme: { bgBase: string; bgCard: string; accent: string; text: string };
   assets: { heroImage?: string | null; music?: string | null };
   settings: { whatsappNumber: string; mapsUrl: string; musicAutoplay: boolean };
