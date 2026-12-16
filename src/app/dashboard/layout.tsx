@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import InvitationGate from '@/components/InvitationGate';
 import Sidebar from '@/components/Sidebar';
 import { SelectedEventProvider, useSelectedEvent } from '@/contexts/SelectedEventContext';
 
@@ -72,7 +73,7 @@ function EventScopedMain({ children }: { children: React.ReactNode }) {
 
   return (
     <main key={selectedId ?? 'default'} className="flex-1 overflow-y-auto">
-      {children}
+      <InvitationGate>{children}</InvitationGate>
     </main>
   );
 }
