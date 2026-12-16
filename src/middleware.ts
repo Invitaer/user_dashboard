@@ -46,5 +46,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // `backend` is the same-origin API proxy (see next.config.ts); it must reach the
+  // API untouched, including the anonymous login request.
+  matcher: ['/((?!api|backend|_next/static|_next/image|favicon.ico).*)'],
 };
